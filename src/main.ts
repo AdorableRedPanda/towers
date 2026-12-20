@@ -1,5 +1,8 @@
+import {loadFinale} from './finale'
+import {append, trivial, representative, formatWord} from './braid'
+import {loadLevel, setupEditor} from './editor'
 import * as T from 'three'
-import {apply, initial, inverse, options, towers, water, type Tower, type Move} from './game'
+import {apply, goal, solved, suggest, inverse, options, towers, type Tower, type Move} from './game'
 
 const renderer = new T.WebGLRenderer({canvas: document.querySelector('#scene')!, antialias:true})
 renderer.setClearColor(0xe5e8ec)
@@ -18,9 +21,10 @@ function box(color:number) {
     return mesh
 }
 const unit = .5
-const blocks = towers(initial).map((_,i)=>({
+const blocks = towers(goal).map((_,i)=>({
     x:(i-3)*1.19, fixed:i===0||i===6,
-    body:box(0xffffff), channel:box(0xffffff), fall:box(0x00bada),
+    slices:Array.from({length:36},()=>box(0xffffff)),
+    body:box(0xffffff),
     seams:Array.from({length:8},()=>box(0x929ca8))
 }))
 const base=box(0xadb6c1)
@@ -30,9 +34,16 @@ const canvas=document.querySelector<HTMLCanvasElement>('#input')!
 const ctx=canvas.getContext('2d')!
 const hint=document.querySelector('#hint')!
 const undo=document.querySelector<HTMLButtonElement>('#undo')!
-let row=[...initial]
+let level=loadLevel()
+let row=[...level.initial]
+let braid=level.braid
+function showWord(){
+    document.querySelector('#current')!.textContent=formatWord(representative(braid))
+    const raw=[...level.scramble,...moves].map(m=>(m.index+1)*m.direction)
+    document.querySelector('#raw')!.textContent=raw.join(' ')
+}
 const moves:Move[]=[]
-let choices=options(row)
+let choices=trivial(braid)?[]:options(row)
 type Choice=typeof choices[number]
 let selected:Choice|undefined
 let press:{id:number,dragged:boolean,x:number,y:number,choice:Choice}|undefined
@@ -44,37 +55,185 @@ function point(x:number,y:number,z=.56){
     return [(1+v.x)*500,(1-v.y)*300] as const
 }
 const colors:Record<string,number>={A:0xf1ae86,B:0x87c2ee,C:0xb7a2eb,D:0x8bd2b0,E:0xf0cf74}
+const helpButton=document.querySelector<HTMLButtonElement>('#suggest')!
+let suggested:Choice|undefined
+for(const tower of goal){
+    const chip=document.createElement('span')
+    chip.style.backgroundColor='#'+colors[tower.id].toString(16)
+    chip.textContent=tower.id+' '+tower.height
+    document.querySelector('#goal')!.append(chip)
+}
 let hovered=-1
-const ray=new T.Raycaster()
-const surfaces=blocks.flatMap(b=>[b.body,b.channel])
-function owner({move:{index,direction}}:Choice){
-    return index+(direction===1?0:1)
+const strip=document.querySelector<HTMLElement>('#pairs')!
+const groups=goal.slice(1).map((_,index)=>{
+    const group=document.createElement('div')
+    group.className='pair'
+    group.setAttribute('role','group')
+    const label=document.createElement('strong')
+    group.append(label)
+    const actions=([-1,1] as const).map(direction=>{
+        const button=document.createElement('button')
+        button.textContent=direction===1?'↷':'↶'
+        group.append(button)
+        const choice=()=>choices.find(c=>c.move.index===index && c.move.direction===direction)
+        function preview(){
+            if(!motion && !press)focusChoice(choice(),index)
+        }
+        button.onpointerenter=preview
+        button.onfocus=preview
+        button.onpointerleave=()=>{if(!press&&!motion)focusChoice(undefined,index)}
+        button.onpointerdown=e=>{
+            const action=choice()
+            if(!action||motion||press||e.button!==0)return
+            button.setPointerCapture(e.pointerId)
+            press={id:e.pointerId,x:e.clientX,y:e.clientY,dragged:false,choice:action}
+            focusChoice(action,index)
+        }
+        button.onpointermove=e=>{
+            if(!press||press.id!==e.pointerId)return
+            focusChoice(gesture(e),index)
+        }
+        button.onpointerup=e=>{
+            if(!press||press.id!==e.pointerId)return
+            const action=gesture(e)
+            if(action && action===selected)commit(action)
+            else cancel()
+        }
+        button.onpointercancel=button.onlostpointercapture=e=>{
+            if(press?.id===e.pointerId)cancel()
+        }
+        button.onclick=e=>{
+            const action=choice()
+            if(e.detail===0 && action && !motion && !press)commit(action)
+        }
+        return {button,direction,choice}
+    })
+    group.onpointerenter=()=>{if(!press&&!motion)focusChoice(undefined,index)}
+    group.onpointerleave=()=>{if(!press)cancel()}
+    group.addEventListener('focusout',e=>{if(!group.contains(e.relatedTarget as Node)&&!press)cancel()})
+    strip.append(group)
+    return {group,label,actions}
+})
+
+function commit(action:Choice){
+    moves.push(action.move)
+    change(action.next,action.move)
 }
-function towerAt(e:PointerEvent){
-    const rect=canvas.getBoundingClientRect()
-    ray.setFromCamera(new T.Vector2(
-        2*(e.clientX-rect.left)/rect.width-1,
-        1-2*(e.clientY-rect.top)/rect.height
-    ),camera)
-    const surface=ray.intersectObjects(surfaces,false)[0]?.object
-    return blocks.findIndex(b=>b.body===surface||b.channel===surface)-1
+function gesture(e:PointerEvent){
+    if(!press)return
+    const dx=e.clientX-press.x,dy=e.clientY-press.y
+    if(Math.hypot(dx,dy)>=10)press.dragged=true
+    if(!press.dragged || (dx*press.choice.move.direction>15 && Math.abs(dy)<45 && Math.abs(dx)<145))return press.choice
 }
-function anchor(choice:Choice){
-    const {direction}=choice.move
-    const i=owner(choice)
-    return point(blocks[i+1].x+direction*.30,row[i].height*unit-.09)
+function focusChoice(choice:Choice|undefined,index:number){
+    if(index!==hovered || choice!==selected){
+        hovered=index
+        selected=choice
+        render()
+    }
+}
+function cancel(){
+    press=undefined
+    focusChoice(undefined,-1)
+}
+
+function drawGroups(active:number){
+    const bounds=canvas.getBoundingClientRect()
+    groups.forEach(({group,label,actions},i)=>{
+        const a=row[i],b=row[i+1]
+        label.textContent=a.id+' · '+b.id
+        group.setAttribute('aria-label','Пара '+a.id+' и '+b.id)
+        group.classList.toggle('active',i===active)
+        group.classList.toggle('empty',!actions.some(item=>item.choice()))
+        for(const {button,direction,choice} of actions){
+            const c=choice()
+            button.disabled=!c||!!motion
+            button.hidden=!c
+            button.classList.toggle('marked',!!c && (c===selected || c===suggested))
+            const front=direction===1?a:b,back=direction===1?b:a
+            button.setAttribute('aria-label',front.id+' перед '+back.id)
+        }
+        if(motion||!actions.some(item=>item.choice()))return
+        const rect=group.getBoundingClientRect()
+        const center=(rect.left+rect.width/2-bounds.left)/scale
+        ctx.save()
+        ctx.strokeStyle=active===i?'#aa4711':'#8997a8'
+        ctx.lineWidth=(active===i?2.5:1.2)/scale
+        ctx.beginPath()
+        for(const side of [0,1]){
+            const [x,y]=point(blocks[i+1+side].x,-.52,.64)
+            ctx.moveTo(x+(side?-12:12),y+21)
+            ctx.lineTo(center,595)
+        }
+        ctx.lineTo(center,600)
+        ctx.stroke()
+        ctx.restore()
+    })
 }
 
 type Motion={from:Tower[],move:Move,t:number}
 let motion:Motion|undefined
+const replay=document.querySelector<HTMLButtonElement>('#replay')!
+let finale:Awaited<ReturnType<typeof loadFinale>>|undefined
+let loading:ReturnType<typeof loadFinale>|undefined
+function getFinale(){
+    return loading??=loadFinale(scene,camera).then(clip=>{
+        finale=clip
+        clip.reset()
+        return clip
+    }).catch(error=>{
+        loading=undefined
+        throw error
+    })
+}
+let playing=false
+let finaleFrame=0
+let generation=0
+function stopFinale(){
+    generation++
+    cancelAnimationFrame(finaleFrame)
+    playing=false
+    finale?.reset()
+    replay.hidden=true
+}
+async function celebrate(){
+    stopFinale()
+    const id=generation
+    playing=true
+    ctx.clearRect(0,0,1000,600)
+    try{
+        const clip=await getFinale()
+        if(id!==generation)return
+        let elapsed=0,previous=performance.now()
+        function tick(now:number){
+            const dt=Math.min(.08,(now-previous)/1000)
+            previous=now
+            elapsed+=dt
+            const done=clip.frame(elapsed,dt)
+            renderer.render(scene,camera)
+            if(done)replay.hidden=false
+            else finaleFrame=requestAnimationFrame(tick)
+        }
+        tick(previous)
+    }catch(error){
+        console.error(error)
+        stopFinale()
+        render()
+        replay.hidden=false
+        hint.textContent='Готово! Не удалось загрузить финал. Попробуйте ещё раз.'
+    }
+}
+replay.onclick=celebrate
+
 function render(){
+    if(playing){renderer.render(scene,camera);return}
+    const pair=hovered>=0?hovered:suggested?.move.index??-1
     const display=motion?.from??row
     const levels=towers(display)
-    const wet=water(towers(row))
     ctx.clearRect(0,0,1000,600)
     ctx.textAlign='center'
     const labels:{x:number,y:number,text:string,z:number}[]=[]
-    blocks.forEach(({x,fixed,body,channel,fall,seams},i)=>{
+    blocks.forEach(({x,fixed,body,seams,slices},i)=>{
         const tower=display[i-1]
         let height=levels[i], z=0
         if(motion){
@@ -90,31 +249,35 @@ function render(){
             }
         }
         const top=height*unit
-        const active=selected && [selected.move.index+1,selected.move.index+2].includes(i)
+        const active=pair>=0 && (i===pair+1||i===pair+2)
         body.material.color.set(fixed?0x657183:colors[tower.id])
         body.material.emissive.set(active?0x454545:0)
-        body.scale.set(1.14,top+.22,1.1)
-        body.position.set(x,(top-.22)/2,z)
+        const value=tower?.crossings??0
+        // One signed crossing adds a 60-degree twist in six steps.
+        // Limit the mesh density on long words. The badge retains the exact total.
+        const count=Math.min(slices.length,6*Math.abs(value))
+        const cap=count ? .09 : top+.22
+        body.scale.set(1.14,cap,1.1)
+        body.position.set(x,top-cap/2,z)
+        const pitch=(top+.22-cap)/Math.max(1,count)
+        slices.forEach((slice,j)=>{
+            slice.visible=j<count
+            if(!slice.visible)return
+            slice.material.color.copy(body.material.color)
+            slice.material.emissive.copy(body.material.emissive)
+            slice.scale.set(.8,pitch*.985,.8)
+            slice.position.set(x,-.22+(j+.5)*pitch,z)
+            slice.rotation.y=Math.sign(value)*(j+.5)*Math.PI/18
+        })
         seams.forEach((line,j)=>{
-            line.visible=j*unit<top-.01
+            line.visible=!count && j*unit<top-.01
             line.scale.set(1.144,.012,1.104)
             line.position.set(x,j*unit,z)
         })
-        channel.scale.set(1.19,.04,.35)
-        channel.position.set(x,top+.02,z)
-        channel.material.color.set(wet[i]&&(!motion||i===0)?0x00bfdb:0x596573)
-        fall.visible=!motion&&i>0&&wet[i]&&levels[i-1]>levels[i]
-        if(fall.visible){
-            const drop=(levels[i-1]-levels[i])*unit
-            fall.scale.set(.055,drop+.04,.35)
-            fall.position.set(x-.595,top+drop/2,0)
-        }
         const [px,py]=point(x,top,z-.55)
         if(tower){
-            const value=motion && motion.t>=.5
-                ? row.find(t=>t.id===tower.id)!.crossings : tower.crossings
             const text=value>0?'+'+value:String(value)
-            const [bx,by]=height<1.5 ? [px,py-65] : point(x,(top-.22)/2-.1,z+.56)
+            const [bx,by]=point(x,-.52,z+.64)
             ctx.save()
             ctx.font='bold '+Math.min(30,21/scale)+'px system-ui'
             const w=Math.max(44,ctx.measureText(text).width+18)
@@ -127,7 +290,7 @@ function render(){
             ctx.fillText(text,bx,by,88)
             ctx.restore()
         }
-        labels.push({x:px,y:py-14,text:(tower?tower.id+' ':'')+Math.round(height),z})
+        if(!fixed)labels.push({x:px,y:py-14,text:(tower?tower.id+' ':'')+Math.round(height),z})
     })
     renderer.render(scene,camera)
     ctx.font='bold '+Math.min(32,20/scale)+'px system-ui'
@@ -153,140 +316,67 @@ function render(){
             ctx.stroke()
             ctx.restore()
         }
-        const [cx,cy]=point(blocks[index+1].x+.595,-.23)
-        for(const sign of [-1,1]){
-            ctx.beginPath()
-            ctx.moveTo(cx-direction*sign*56,cy+31)
-            ctx.quadraticCurveTo(cx,cy+31+sign*44,cx+direction*sign*56,cy+31)
-            ctx.lineTo(cx+direction*sign*43,cy+31+sign*2)
-            ctx.moveTo(cx+direction*sign*56,cy+31)
-            ctx.lineTo(cx+direction*sign*53,cy+31+sign*13)
-            ctx.lineWidth=4
-            ctx.strokeStyle=sign===1?'#253345':'#8392a5'
-            ctx.stroke()
-        }
         const front=row[index+(direction===1?0:1)]
         const back=row[index+(direction===1?1:0)]
         const target=next[index+(direction===1?1:0)]
         hint.textContent=front.id+' проходит спереди ('+front.height+' → '+target.height+'), '+back.id+' сзади ('+back.height+'). Пересечения у обеих: '+(direction===1?'+1':'−1')+'.'
-    }else hint.textContent=motion?'Переплетение…':wet.at(-1)?'Вода дошла!':'Наведите курсор на башню или коснитесь её. Нажмите на стрелку или потяните её к соседней башне.'
-    if(!motion) for(const choice of choices){
-        if(owner(choice)!==hovered)continue
-        const [x,y]=anchor(choice)
-        const r=Math.min(25,19/scale)
-        ctx.fillStyle=choice===selected?'#aa4711':'#253345'
-        ctx.beginPath()
-        ctx.arc(x,y,r,0,Math.PI*2)
-        ctx.fill()
-        ctx.strokeStyle='white'
-        ctx.lineWidth=2
-        ctx.stroke()
-        ctx.save()
-        ctx.translate(x,y)
-        ctx.scale(choice.move.direction*r/20,r/20)
-        ctx.beginPath()
-        ctx.moveTo(-11,-5)
-        ctx.quadraticCurveTo(0,16,11,-5)
-        ctx.lineTo(2,-3)
-        ctx.moveTo(11,-5)
-        ctx.lineTo(13,4)
-        ctx.stroke()
-        ctx.restore()
-    }
+    }else if(motion)hint.textContent='Переплетение…'
+    else if(trivial(braid))hint.textContent='Готово! Все башни распутаны и стоят по порядку.'
+    else if(suggested){
+        const i=suggested.move.index
+        hint.textContent='Выберите оранжевую стрелку под парой '+row[i].id+' · '+row[i+1].id+'.'
+    }else if(solved(row))hint.textContent='Башни на месте, но коса ещё запутана. Сведите слово к e.'
+    else hint.textContent='Выберите пару под башнями. ↷ проводит левую башню спереди, ↶ — правую.'
+    helpButton.disabled=!!motion||trivial(braid)
+    drawGroups(pair)
     document.querySelector('#count')!.textContent='Ходов: '+moves.length
     undo.disabled=!moves.length||!!motion
 }
 
 function change(next:Tower[],move?:Move){
+    if(playing)stopFinale()
     cancelAnimationFrame(animation)
     motion=move?{from:row,move,t:0}:undefined
+    suggested=undefined
+    braid=move?append(braid,move):level.braid
+    showWord()
     row=next
-    choices=options(row)
+    choices=trivial(braid)?[]:options(row)
     hovered=-1
     selected=press=undefined
-    canvas.style.cursor='default'
+    strip.style.pointerEvents=motion?'none':'auto'
     const start=performance.now()
     function frame(now:number){
         if(motion){
             motion.t=T.MathUtils.smoothstep(now-start,0,850)
-            if(motion.t===1)motion=undefined
+            if(motion.t===1){motion=undefined;strip.style.pointerEvents='auto'}
         }
         animation=motion?requestAnimationFrame(frame):0
         render()
+        if(!motion && trivial(braid))void celebrate()
     }
     frame(start)
 }
 
-function hit(e:PointerEvent){
-    const rect=canvas.getBoundingClientRect()
-    let best:Choice|undefined
-    let radius=Math.min(36,23/scale)
-    for(const choice of choices){
-        const [x,y]=anchor(choice)
-        const d=Math.hypot((e.clientX-rect.left)/scale-x,(e.clientY-rect.top)/scale-y)
-        if(d<radius){best=choice;radius=d}
-    }
-    return best
-}
-function focusChoice(choice?:Choice, tower=hovered){
-    canvas.style.cursor=choice?'pointer':'default'
-    if(choice!==selected||tower!==hovered){
-        hovered=tower
-        selected=choice
-        render()
-    }
-}
-function gesture(e:PointerEvent){
-    if(!press)return hit(e)
-    const dx=e.clientX-press.x,dy=press.y-e.clientY
-    if(Math.hypot(dx,dy)>=10)press.dragged=true
-    if(!press.dragged)return hit(e)===press.choice?press.choice:undefined
-    if(dx*press.choice.move.direction>15 && Math.abs(dy)<60 && Math.abs(dx)<165*scale)return press.choice
-}
-canvas.onpointerdown=e=>{
-    if(animation||press||e.button!==0)return
-    const choice=hit(e)
-    if(!choice||owner(choice)!==hovered){
-        focusChoice(undefined,towerAt(e))
-        return
-    }
-    canvas.setPointerCapture(e.pointerId)
-    press={dragged:false,id:e.pointerId,x:e.clientX,y:e.clientY,choice}
-    focusChoice(choice)
-}
-canvas.onpointermove=e=>{
-    if(animation||(press&&press.id!==e.pointerId))return
-    if(!press && e.pointerType==='touch')return
-    const choice=gesture(e)
-    focusChoice(choice,press?hovered:choice?owner(choice):towerAt(e))
-}
-function cancel(){
-    press=undefined
-    focusChoice(undefined,-1)
-}
-canvas.onpointerup=e=>{
-    if(press?.id!==e.pointerId)return
-    const choice=gesture(e)
-    if(!choice||choice!==selected)return cancel()
-    moves.push(choice.move)
-    change(choice.next,choice.move)
-}
-canvas.onpointercancel=canvas.onlostpointercapture=e=>{
-    if(press?.id===e.pointerId)cancel()
-}
-canvas.onpointerleave=e=>{if(!press&&e.pointerType!=='touch')cancel()}
 window.addEventListener('blur',cancel)
 window.addEventListener('keydown',e=>{if(e.key==='Escape')cancel()})
+helpButton.onclick=()=>{
+    const move=suggest(moves,level,braid)
+    suggested=choices.find(c=>c.move.index===move?.index && c.move.direction===move.direction)
+    render()
+}
 undo.onclick=()=>{
     const move=moves.pop()
     if(move)change(apply(row,inverse(move)),inverse(move))
 }
 document.querySelector<HTMLButtonElement>('#reset')!.onclick=()=>{
     moves.length=0
-    change([...initial])
+    change([...level.initial])
 }
+showWord()
 new ResizeObserver(()=>{
     scale=canvas.getBoundingClientRect().width/1000
+    strip.style.setProperty("--pairs-width", (466.8*scale)+"px")
     const density=scale*devicePixelRatio
     canvas.width=Math.round(1000*density)
     canvas.height=Math.round(600*density)
@@ -294,3 +384,23 @@ new ResizeObserver(()=>{
     renderer.setSize(canvas.width,canvas.height,false)
     render()
 }).observe(canvas)
+
+setupEditor(colors,()=>level,next=>{
+    level=next
+    moves.length=0
+    change([...level.initial])
+})
+
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+let lastIdle=0
+function idleTick(now:number){
+    requestAnimationFrame(idleTick)
+    if(!finale || playing || document.hidden || now-lastIdle<1000/30)return
+    lastIdle=now
+    finale.idle(now/1000,reducedMotion.matches)
+    if(!motion)renderer.render(scene,camera)
+}
+void getFinale().then(()=>{
+    if(!playing)render()
+    requestAnimationFrame(idleTick)
+}).catch(console.error)
