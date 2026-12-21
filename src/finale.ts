@@ -79,25 +79,20 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
             const u = t / action.prepare
             pose('idle', t, dt)
             const pulse = Math.sin(Math.PI * u)
-            if (id === 'jumpCareful') {
+            if (id === 'jump_careful') {
                 turnJoint(head, 0, 0, 1, -0.62 * pulse)
                 cat.position.x += 0.1 * pulse
             }
-            if (id === 'jumpPlayful') {
+            if (id === 'jump_playful') {
                 turnJoint(tail, 0, 1, 0, 0.9 * Math.sin(u * Math.PI * 4) * pulse)
                 cat.rotation.y += 0.28 * Math.sin(u * Math.PI * 4) * pulse
-            }
-            if (id === 'jumpHigh') {
-                cat.position.y -= 0.06 * pulse
-                turnJoint(head, 0, 0, 1, 0.35 * pulse)
             }
             return
         }
         const approach = t - action.prepare
         if (approach < action.approach) {
             const u = approach / action.approach
-            const fast = id === 'jumpFast'
-            pose(fast ? 'run' : 'walk', u * (fast ? 0.533 : timing.walkClip), dt)
+            pose('walk', u * timing.walkClip, dt)
             cat.position.x += lead * u
             return
         }
@@ -108,7 +103,7 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
         cat.position.y += action.lift * 4 * u * (1 - u)
         shadow.visible = u === 0 || u === 1
         pose('jump', clipTime, dt)
-        if (id === 'jumpPlayful') {
+        if (id === 'jump_playful') {
             const arc = Math.sin(Math.PI * u)
             cat.position.z -= 0.18 * arc
             cat.rotation.y += 0.36 * Math.sin(Math.PI * 2 * u)
@@ -117,10 +112,41 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
         cat.rotation.y -= 0.56 * smooth(clipTime, timing.liftOff + timing.flight, timing.jumpClip)
     }
 
+    function chaseTail(u: number, dt: number) {
+        // Spot the tail, chase it twice at increasing speed, then make one last grab.
+        const glance = smooth(u, 0.04, 0.16) * (1 - smooth(u, 0.82, 0.98))
+        const running = smooth(u, 0.16, 0.26) * (1 - smooth(u, 0.69, 0.81))
+        const turns = smooth(u, 0.16, 0.55) + smooth(u, 0.48, 0.81)
+        const grab = smooth(u, 0.73, 0.81) * (1 - smooth(u, 0.83, 0.93))
+        const yaw = cat.rotation.y - turns * Math.PI * 2
+        const rightX = Math.cos(yaw)
+        const rightZ = -Math.sin(yaw)
+        cat.rotation.y = yaw
+        cat.position.x += glance * 0.11 + rightX * running * 0.12
+        cat.position.z -= glance * 0.22 - rightZ * running * 0.12
+        // Drive the stride by distance around the circle, including the slowdown.
+        if (u >= 0.16 && u < 0.81) {
+            pose('run', ((turns * 2) % 1) * runDuration, dt)
+        }
+        if (u < 0.16 || u >= 0.81) {
+            pose('idle', u * timing.sitLoop, dt)
+        }
+        const flick = Math.sin(10 * Math.PI * u)
+        turnJoint(tail, 0, 1, 0, (1.12 + 0.27 * flick) * glance)
+        turnJoint(tip, rightX, 0, rightZ, (0.65 + 0.32 * flick) * glance)
+        turnJoint(spine, 0, 1, 0, -0.44 * glance)
+        turnJoint(head, 0, 1, 0, -(0.93 + 0.11 * flick) * glance)
+        turnJoint(head, rightX, 0, rightZ, 0.24 * glance + 0.28 * grab)
+        turnJoint(paw, rightX, 0, rightZ, -1.35 * grab)
+    }
+
     function gesture(cue: Cue, t: number, dt: number) {
         const u = t / cue.action.duration
         const envelope = smooth(u, 0, 0.21) * (1 - smooth(u, 0.78, 1))
         switch (cue.id) {
+            case 'chase_tail':
+                chaseTail(u, dt)
+                return
             case 'look':
                 pose('idle_alt', t, dt)
                 turnJoint(head, 0, 1, 0, 0.85 * Math.sin(2 * Math.PI * u) * envelope)
@@ -213,7 +239,9 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
     const head = required(cat.getObjectByName('Head'), 'Head')
     const tail = required(cat.getObjectByName('Tail_1'), 'Tail_1')
     const tip = required(cat.getObjectByName('Tail_2'), 'Tail_2')
-    const joints = [head, tail, tip, paw, wrist].map((bone) => ({ bone, base: bone.quaternion.clone() }))
+    const spine = required(cat.getObjectByName('Spine'), 'Spine')
+    const runDuration = required(actions.get('run'), 'run').getClip().duration
+    const joints = [head, tail, tip, paw, wrist, spine].map((bone) => ({ bone, base: bone.quaternion.clone() }))
     function turnJoint(bone: T.Object3D, x: number, y: number, z: number, angle: number) {
         required(bone.parent, bone.name).getWorldQuaternion(orientation)
         axis.set(x, y, z).applyQuaternion(orientation.invert())

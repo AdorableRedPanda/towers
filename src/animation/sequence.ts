@@ -6,14 +6,13 @@ function jump(label: string, approach: number, flight: number, lift: number, pre
 }
 
 export const actions = {
-    jumpNormal: jump('Обычный', timing.walk, timing.jump, 0),
-    jumpFast: jump('С разбега', 0.23, 0.71, -0.07),
-    jumpCareful: jump('Осторожный', 0.62, 1.04, 0, 0.94),
-    jumpHigh: jump('Высокий', 0.42, 1.34, 0.42, 0.43),
-    jumpPlayful: jump('Игривый', 0.33, 1.04, 0.15, 0.72),
+    jump_normal: jump('Обычный', timing.walk, timing.jump, 0),
+    jump_careful: jump('Осторожный', 0.62, 1.04, 0, 0.94),
+    jump_playful: jump('Игривый', 0.33, 1.04, 0.15, 0.72),
     look: { kind: 'gesture', label: 'Осмотреться', duration: 2.4 },
     meow: { kind: 'gesture', label: 'Мяукнуть', duration: 1.6 },
     groom: { kind: 'gesture', label: 'Умыться', duration: 2.85 },
+    chase_tail: { kind: 'gesture', label: 'Поймать хвост', duration: 4.4 },
     wave: { kind: 'gesture', label: 'Помахать', duration: 2.15 },
     yarn: { kind: 'prop', label: 'Катнуть клубок', duration: 2.5 },
     pot: { kind: 'prop', label: 'Сбить цветок', duration: timing.strike + timing.afterStrike },
