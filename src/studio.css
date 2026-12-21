@@ -1,0 +1,247 @@
+* {
+    box-sizing: border-box;
+}
+body {
+    margin: 0;
+    background: #e5e8ec;
+    color: #303844;
+    font: 16px system-ui;
+}
+main {
+    margin: auto;
+    width: min(100%, 1250px);
+    height: 100dvh;
+    padding: clamp(8px, 2vh, 24px) clamp(10px, 3vw, 42px);
+}
+button {
+    font: inherit;
+    color: inherit;
+    background: #ffffffbf;
+    border: none;
+    padding: 10px 16px;
+    border-radius: 12px;
+    cursor: pointer;
+}
+button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+section {
+    position: relative;
+    width: min(100%, 166.66667cqh);
+    aspect-ratio: 10 / 6;
+}
+canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+#studioHeader,
+#transport,
+.sequence-heading,
+#library div,
+#sequence li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+main.studio {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(350px, 36%);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 14px;
+    min-height: 0;
+}
+.studio .board {
+    container-type: size;
+    display: flex;
+    justify-content: center;
+    min-height: 0;
+    align-items: center;
+}
+#studioHeader {
+    grid-column: 1 / -1;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #c6ced8;
+}
+#preset {
+    margin-left: auto;
+    padding: 9px;
+    border-radius: 10px;
+    border: none;
+    background: white;
+    color: inherit;
+    font: inherit;
+    max-width: 45%;
+}
+#studio {
+    grid-column: 2;
+    grid-row: 2 / -1;
+    border: 1px solid #d2dae3;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: #f5f7fa;
+    border-radius: 20px;
+    padding: 16px;
+    min-height: 0;
+    overflow: auto;
+    text-align: left;
+    font-size: 14px;
+}
+#library {
+    display: grid;
+    gap: 8px;
+}
+#library div {
+    flex-wrap: wrap;
+    gap: 5px;
+}
+#library strong {
+    width: 100%;
+    font-size: 12px;
+    color: #586a80;
+}
+#studio button {
+    padding: 7px 10px;
+    font-size: 13px;
+    background: #e3e9f0;
+    border-radius: 9px;
+}
+#studio button:where(:hover:enabled) {
+    background: #cbd9ea;
+}
+.sequence-heading {
+    border-top: 1px solid #d5dee8;
+    padding-top: 10px;
+    flex-wrap: wrap;
+}
+#summary,
+#sceneStatus {
+    font-size: 12px;
+    color: #536479;
+}
+#studio #clearScene {
+    margin-left: auto;
+    background: none;
+    padding: 6px;
+    color: #7b4540;
+}
+#sequence {
+    margin: 0;
+    padding: 0;
+    counter-reset: cue;
+    flex: 1;
+    overflow: auto;
+    min-height: 92px;
+    color: #536479;
+}
+#sequence li {
+    counter-increment: cue;
+    gap: 3px;
+    background: white;
+    margin-bottom: 4px;
+    padding: 4px 6px;
+    border-radius: 10px;
+}
+#sequence li::before {
+    content: counter(cue, decimal-leading-zero);
+    font: 600 11px system-ui;
+    padding: 6px;
+    margin-right: 4px;
+    background: #d9e8fb;
+    border-radius: 7px;
+    color: #334963;
+}
+#sequence li[data-kind="gesture"]::before {
+    background: #e4dbfb;
+}
+#sequence li[data-kind="prop"]::before {
+    background: #ffe0bc;
+}
+#sequence li[data-kind="rest"]::before {
+    background: #ccebdc;
+}
+#sequence li.now {
+    background: #ffe0bc;
+    color: #51351b;
+}
+#sequence .preview-action::before {
+    content: "▶";
+    font-size: 10px;
+    margin-right: 6px;
+    color: #627a95;
+}
+#sequence .preview-action {
+    font: inherit;
+    color: #334963;
+    text-align: left;
+    padding: 6px 3px;
+    margin-right: auto;
+}
+#sequence button {
+    background: transparent;
+    font-size: 17px;
+    padding: 4px 8px;
+}
+#studio #copyScene {
+    padding: 10px;
+}
+#transport {
+    justify-content: center;
+    flex-wrap: wrap;
+}
+#playScene {
+    background: #253345;
+    color: white;
+}
+@media (max-width: 800px) {
+    main.studio {
+        grid-template-columns: 100%;
+        grid-template-rows: auto minmax(0, 36%) auto minmax(0, 1fr);
+        gap: 7px;
+        padding: 8px;
+    }
+    #studio {
+        grid-column: 1;
+        grid-row: 4;
+        padding: 10px;
+        gap: 7px;
+    }
+    #studioHeader {
+        padding-bottom: 6px;
+        font-size: 14px;
+    }
+    #library {
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+    }
+    #studio button {
+        padding: 6px 8px;
+    }
+    #sequence {
+        min-height: 125px;
+        flex-shrink: 0;
+    }
+    #transport button {
+        padding: 8px;
+        font-size: 13px;
+    }
+    #studioHeader strong {
+        font-size: 13px;
+    }
+    #sceneStatus {
+        display: none;
+    }
+}
+@media (max-height: 500px) and (min-width: 600px) {
+    main.studio {
+        grid-template-columns: 1fr 45%;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+    }
+    #studio {
+        grid-column: 2;
+        grid-row: 2 / -1;
+    }
+}

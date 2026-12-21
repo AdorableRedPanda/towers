@@ -1,6 +1,14 @@
+import { type Script, sequence } from './animation/sequence'
 import { timing } from './config'
 import { loadFinale } from './finale'
 import { camera, clearOverlay, paint, scene } from './renderer'
+
+let plan = sequence([])
+let paused = false
+export function togglePause() {
+    paused = !paused
+    return paused
+}
 
 let finale: Awaited<ReturnType<typeof loadFinale>> | undefined
 let loading: ReturnType<typeof loadFinale> | undefined
@@ -8,7 +16,7 @@ function getFinale() {
     loading ??= loadFinale(scene, camera)
         .then((clip) => {
             finale = clip
-            clip.reset()
+            clip.reset(plan)
             return clip
         })
         .catch((error) => {
@@ -20,14 +28,21 @@ function getFinale() {
 let playing = false
 let finaleFrame = 0
 let generation = 0
-export function stopFinale() {
+export function stopFinale(script?: Script) {
+    if (script) {
+        plan = sequence(script)
+    }
+    paused = false
     generation++
     cancelAnimationFrame(finaleFrame)
     playing = false
-    finale?.reset()
+    finale?.reset(plan)
 }
-export async function celebrate(onDone: (failed: boolean) => void) {
+export async function celebrate(onDone: (failed: boolean) => void, onCue?: (index: number) => void) {
     stopFinale()
+    if (!plan.cues.length) {
+        return
+    }
     const id = generation
     playing = true
     clearOverlay()
@@ -36,13 +51,24 @@ export async function celebrate(onDone: (failed: boolean) => void) {
         if (id !== generation) {
             return
         }
+        let index = 0
+        onCue?.(index)
         let elapsed = 0,
             previous = performance.now()
         function tick(now: number) {
             const dt = Math.min(timing.maxFrameSeconds, (now - previous) / 1000)
             previous = now
-            elapsed += dt
-            const done = clip.frame(elapsed, dt)
+            if (paused) {
+                finaleFrame = requestAnimationFrame(tick)
+                return
+            }
+            elapsed = Math.min(plan.duration, elapsed + dt)
+            while (index + 1 < plan.cues.length && elapsed >= plan.cues[index].end) {
+                index++
+                onCue?.(index)
+            }
+            clip.frame(plan, plan.cues[index], elapsed, dt)
+            const done = elapsed >= plan.duration
             paint()
             if (done) {
                 onDone(false)

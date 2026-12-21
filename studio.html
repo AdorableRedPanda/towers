@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Towers · Анимации котика</title>
+        <link rel="stylesheet" href="/src/studio.css">
+    </head>
+    <body>
+        <main class="studio">
+            <div id="studioHeader">
+                <strong>Анимации котика</strong>
+                <select id="preset" aria-label="Пример уровня"></select>
+            </div>
+            <div class="board">
+                <section><canvas id="scene"></canvas><canvas id="input"></canvas></section>
+            </div>
+            <div id="transport">
+                <button type="button" id="playScene">▶ Смотреть</button>
+                <button type="button" id="pauseScene">Пауза</button>
+                <button type="button" id="stopScene">Сначала</button>
+                <small id="sceneStatus" role="status"></small>
+            </div>
+            <aside id="studio">
+                <div id="library"></div>
+                <div class="sequence-heading">
+                    <strong>Сценарий</strong>
+                    <span id="summary"></span>
+                    <button type="button" id="clearScene">Очистить</button>
+                </div>
+                <ol id="sequence"></ol>
+                <button type="button" id="copyScene">Скопировать массив</button>
+            </aside>
+        </main>
+        <script type="module" src="/src/studio.ts"></script>
+    </body>
+</html>

@@ -1,0 +1,46 @@
+import { timing } from '../config'
+import { goal } from '../game'
+
+function jump(label: string, approach: number, flight: number, lift: number, prepare = 0) {
+    return { kind: 'jump', label, approach, flight, lift, prepare, duration: prepare + approach + flight } as const
+}
+
+export const actions = {
+    jumpNormal: jump('Обычный', timing.walk, timing.jump, 0),
+    jumpFast: jump('С разбега', 0.23, 0.71, -0.07),
+    jumpCareful: jump('Осторожный', 0.62, 1.04, 0, 0.94),
+    jumpHigh: jump('Высокий', 0.42, 1.34, 0.42, 0.43),
+    jumpPlayful: jump('Игривый', 0.33, 1.04, 0.15, 0.72),
+    look: { kind: 'gesture', label: 'Осмотреться', duration: 2.4 },
+    meow: { kind: 'gesture', label: 'Мяукнуть', duration: 1.6 },
+    groom: { kind: 'gesture', label: 'Умыться', duration: 2.85 },
+    wave: { kind: 'gesture', label: 'Помахать', duration: 2.15 },
+    yarn: { kind: 'prop', label: 'Катнуть клубок', duration: 2.5 },
+    pot: { kind: 'prop', label: 'Сбить цветок', duration: timing.strike + timing.afterStrike },
+    sit: { kind: 'rest', label: 'Присесть', duration: 1.8 },
+    sleep: { kind: 'rest', label: 'Уснуть', duration: 3 },
+    curl: { kind: 'rest', label: 'Покружиться и уснуть', duration: 4.2 },
+} as const
+export type Action = keyof typeof actions
+export type Script = readonly Action[]
+export const maxJumps = goal.length + 1
+export function sequence(script: Script) {
+    let duration = 0
+    let steps = 0
+    const cues = script.map((id) => {
+        const action = actions[id]
+        const start = duration
+        const step = steps
+        if (action.kind === 'jump') {
+            steps++
+        }
+        duration += action.duration
+        return { id, step, start, end: duration, action }
+    })
+    if (steps > maxJumps) {
+        throw new RangeError('Маршрут выходит за край лестницы.')
+    }
+    return { cues, duration, steps }
+}
+export type Sequence = ReturnType<typeof sequence>
+export type Cue = Sequence['cues'][number]

@@ -1,43 +1,17 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { createProps } from './animation/props'
+import type { Cue, Sequence } from './animation/sequence'
 import { layout, timing } from './config'
 import { goal, towers } from './game'
 import { required } from './required'
-
-function flowerpot() {
-    const pot = new T.Group()
-    function part(shape: T.BufferGeometry, color: number, x: number, y: number, z: number) {
-        const mesh = new T.Mesh(shape, new T.MeshStandardMaterial({ color }))
-        mesh.position.set(x, y, z)
-        pot.add(mesh)
-        return mesh
-    }
-    part(new T.CylinderGeometry(0.127, 0.09, 0.21, 16), 0xdf633e, 0, 0.105, 0)
-    part(new T.CylinderGeometry(0.14, 0.14, 0.045, 16), 0xff8650, 0, 0.206, 0)
-    part(new T.CylinderGeometry(0.117, 0.117, 0.01, 16), 0x593628, 0, 0.23, 0)
-    part(new T.CylinderGeometry(0.012, 0.012, 0.31, 8), 0x368654, 0, 0.38, 0)
-    const sphere = new T.SphereGeometry(1, 12, 8)
-    for (const side of [-1, 1]) {
-        const leaf = part(sphere, 0x4aab55, side * 0.059, 0.347 + side * 0.028, 0)
-        leaf.scale.set(0.085, 0.033, 0.024)
-        leaf.rotation.z = side * 0.55
-    }
-    for (let i = 0; i < 8; i++) {
-        const a = (i * Math.PI) / 4
-        const petal = part(sphere, 0xfff9e5, 0.08 * Math.cos(a), 0.55 + 0.08 * Math.sin(a), 0)
-        petal.scale.set(0.073, 0.045, 0.028)
-        petal.rotation.z = a
-    }
-    part(sphere, 0xffb000, 0, 0.55, 0.032).scale.set(0.064, 0.064, 0.042)
-    return pot
-}
 
 export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
     const gltf = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}vuena/animal_cat.glb`)
     const cat = gltf.scene
     required(cat.getObjectByName('cat_LOD1'), 'cat_LOD1').visible = false
     cat.scale.setScalar(1.48)
-    const pot = flowerpot()
+    const props = createProps()
     const shadow = new T.Mesh(
         new T.CircleGeometry(1, 32),
         new T.MeshBasicMaterial({
@@ -49,7 +23,7 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
     shadow.rotation.x = -Math.PI / 2
     shadow.scale.set(0.29, 0.13, 1)
     const stage = new T.Group()
-    stage.add(cat, pot, shadow)
+    stage.add(cat, props.group, shadow)
     stage.visible = false
     scene.add(stage)
     const home = camera.position.clone()
@@ -57,17 +31,6 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
     const paw = required(cat.getObjectByName('FrontUpperLeg_R'), 'FrontUpperLeg_R')
     const wrist = required(cat.getObjectByName('FrontLowerLeg_R'), 'FrontLowerLeg_R')
     const axis = new T.Vector3()
-    const armBase = paw.quaternion.clone(),
-        wristBase = wrist.quaternion.clone()
-    let adjusted = false
-    function restoreArm() {
-        if (!adjusted) {
-            return
-        }
-        paw.quaternion.copy(armBase)
-        wrist.quaternion.copy(wristBase)
-        adjusted = false
-    }
     const orientation = new T.Quaternion()
     const actions = new Map(gltf.animations.map((clip) => [clip.name, mixer.clipAction(clip)]))
     let active: T.AnimationAction | undefined
@@ -76,13 +39,22 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
         if (action !== active) {
             action.reset().play()
             if (active) {
-                active.crossFadeTo(action, timing.crossFade, false)
+                active.crossFadeTo(
+                    action,
+                    Math.min(timing.crossFade * (name === 'sleep' || name === 'sit' ? 3 : 1), 0.28),
+                    false,
+                )
             }
             active = action
         }
         action.paused = true
         action.time = time
         mixer.update(dt)
+        for (const { bone, base } of joints) {
+            base.copy(bone.quaternion)
+        }
+        restLids.copy(lids.position)
+        looking = true
     }
     const smooth = T.MathUtils.smoothstep
     const pitch = layout.towerSpacing
@@ -90,84 +62,147 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
     const jumps = roofs.length - 1
     const last = (jumps * pitch) / 2
     const first = -last
-    const stride = timing.walk + timing.jump
-    const arrival = jumps * stride
-    const strike = arrival + timing.strike
-    const end = strike + timing.afterStrike
-
-    function positionCat(time: number, dt: number, i: number, phase: number) {
-        const center = first + i * pitch
-        const top = roofs[i]
-        let x = center - 0.24
-        let y = top
-        cat.rotation.y = 1.43
-        if (time >= arrival) {
-            x = last - 0.072
-            y = 0
-            const t = time - arrival
-            if (t < timing.attack) {
-                pose('attack', t, dt)
-                // A short reach on top of the stock pounce, in the camera plane.
-                const reach =
-                    smooth(t, timing.reachStart, timing.strike) * (1 - smooth(t, timing.retract, timing.reachEnd))
-                x += reach * 0.06
-                armBase.copy(paw.quaternion)
-                wristBase.copy(wrist.quaternion)
-                adjusted = true
-                required(paw.parent, paw.name).getWorldQuaternion(orientation)
-                axis.set(0, 0, 1).applyQuaternion(orientation.invert())
-                paw.quaternion.premultiply(orientation.setFromAxisAngle(axis, reach * 2.15))
-                paw.getWorldQuaternion(orientation)
-                axis.set(0, 0, 1).applyQuaternion(orientation.invert())
-                wrist.quaternion.premultiply(orientation.setFromAxisAngle(axis, -reach * 0.96))
-                return { x, y }
+    const center = (step: number) => first + step * pitch - 0.11
+    const z = 0.22
+    // The parent travels between roofs. The GLB supplies the motion of the legs and spine.
+    function jump(cue: Cue, t: number, dt: number) {
+        const { action, id, step } = cue
+        if (action.kind !== 'jump') {
+            return
+        }
+        const start = center(step)
+        const top = roofs[step]
+        const lead = 0.31
+        const turn = smooth(t, 0, 0.24)
+        cat.rotation.y = 0.87 + 0.56 * turn
+        if (t < action.prepare) {
+            const u = t / action.prepare
+            pose('idle', t, dt)
+            const pulse = Math.sin(Math.PI * u)
+            if (id === 'jumpCareful') {
+                turnJoint(head, 0, 0, 1, -0.62 * pulse)
+                cat.position.x += 0.1 * pulse
             }
-            cat.rotation.y -= 0.77 * smooth(t, timing.attack, timing.turnEnd)
-            pose('sit', t - timing.attack, dt)
-            return { x, y }
+            if (id === 'jumpPlayful') {
+                turnJoint(tail, 0, 1, 0, 0.9 * Math.sin(u * Math.PI * 4) * pulse)
+                cat.rotation.y += 0.28 * Math.sin(u * Math.PI * 4) * pulse
+            }
+            if (id === 'jumpHigh') {
+                cat.position.y -= 0.06 * pulse
+                turnJoint(head, 0, 0, 1, 0.35 * pulse)
+            }
+            return
         }
-        if (phase < timing.walk) {
-            x += (0.48 * phase) / timing.walk
-            pose('walk', (phase / timing.walk) * timing.walkClip, dt)
-            return { x, y }
+        const approach = t - action.prepare
+        if (approach < action.approach) {
+            const u = approach / action.approach
+            const fast = id === 'jumpFast'
+            pose(fast ? 'run' : 'walk', u * (fast ? 0.533 : timing.walkClip), dt)
+            cat.position.x += lead * u
+            return
         }
-        const clipTime = ((phase - timing.walk) / timing.jump) * timing.jumpClip
-        // Vuena's clip supplies the vertical leap. Add only the drop
-        // between roofs, timed to the airborne portion of the clip.
-        const flight = T.MathUtils.clamp((clipTime - timing.liftOff) / timing.flight, 0, 1)
-        x += 0.48 + (pitch - 0.48 + (i === jumps - 1 ? 0.168 : 0)) * flight
-        y -= (top - roofs[i + 1]) * flight * flight
+        const clipTime = ((approach - action.approach) / action.flight) * timing.jumpClip
+        const u = T.MathUtils.clamp((clipTime - timing.liftOff) / timing.flight, 0, 1)
+        cat.position.x = start + lead + (pitch - lead) * u
+        cat.position.y -= (top - roofs[step + 1]) * u * u
+        cat.position.y += action.lift * 4 * u * (1 - u)
+        shadow.visible = u === 0 || u === 1
         pose('jump', clipTime, dt)
-        return { x, y }
+        if (id === 'jumpPlayful') {
+            const arc = Math.sin(Math.PI * u)
+            cat.position.z -= 0.18 * arc
+            cat.rotation.y += 0.36 * Math.sin(Math.PI * 2 * u)
+            turnJoint(tip, 0, 0, 1, arc * 0.85)
+        }
+        cat.rotation.y -= 0.56 * smooth(clipTime, timing.liftOff + timing.flight, timing.jumpClip)
     }
 
-    function frame(time: number, dt: number) {
-        restoreArm()
-        stage.visible = true
-        const i = Math.min(jumps - 1, Math.floor(time / stride))
-        const phase = time - i * stride
-        const { x, y } = positionCat(time, dt, i, phase)
-        cat.position.set(x, y + 0.005, 0.326)
-        const airborne = time < arrival && phase > timing.shadowOff && phase < timing.shadowOn
-        shadow.visible = !airborne
-        shadow.material.opacity = 0.21
-        shadow.position.set(x, y + 0.008, 0.326)
+    function gesture(cue: Cue, t: number, dt: number) {
+        const u = t / cue.action.duration
+        const envelope = smooth(u, 0, 0.21) * (1 - smooth(u, 0.78, 1))
+        switch (cue.id) {
+            case 'look':
+                pose('idle_alt', t, dt)
+                turnJoint(head, 0, 1, 0, 0.85 * Math.sin(2 * Math.PI * u) * envelope)
+                turnJoint(tip, 0, 0, 1, 0.6 * Math.sin(4 * Math.PI * u))
+                return
+            case 'meow':
+                pose('call', t, dt)
+                turnJoint(head, 0, 0, 1, 0.24 * envelope)
+                return
+            case 'wave':
+                pose('sit', t % timing.sitLoop, dt)
+                turnJoint(paw, 0, 0, 1, (1.88 + 0.25 * Math.sin(t * 13)) * envelope)
+                turnJoint(wrist, 0, 0, 1, -0.42 * envelope)
+                turnJoint(head, 0, 0, 1, 0.24 * envelope)
+                return
+            case 'groom': {
+                const lick = Math.cos(t * 10)
+                pose('sit', t % timing.sitLoop, dt)
+                turnJoint(head, 0, 1, 0, -0.37 * envelope)
+                turnJoint(head, 0, 0, 1, (-0.48 + 0.12 * lick) * envelope)
+                turnJoint(paw, 0, 0, 1, (1.62 - 0.17 * lick) * envelope)
+                turnJoint(wrist, 0, 0, 1, 1.05 * envelope)
+                return
+            }
+            case 'curl': {
+                const spin = 1.6
+                if (t < spin) {
+                    cat.rotation.y += Math.PI * 2 * smooth(t, 0, spin)
+                    pose('walk', t % timing.walkClip, dt)
+                    return
+                }
+                pose('sleep', t - spin, dt)
+                return
+            }
+            case 'sleep':
+                pose('sleep', t, dt)
+                return
+            case 'pot':
+            case 'yarn': {
+                const hit = t < timing.attack
+                cat.rotation.y += 0.56 * smooth(t, 0, 0.22) * (1 - smooth(t, timing.attack, timing.turnEnd))
+                pose(hit ? 'attack' : 'sit', hit ? t : t - timing.attack, dt)
+                const reach =
+                    smooth(t, timing.reachStart, timing.strike) * (1 - smooth(t, timing.retract, timing.reachEnd))
+                const batting = cue.id === 'yarn'
+                cat.position.x += reach * 0.08
+                turnJoint(paw, 0, 0, 1, reach * (batting ? 1.36 : 2.15))
+                turnJoint(wrist, 0, 0, 1, -reach * (batting ? 0.28 : 0.96))
+                turnJoint(head, 0, 0, 1, -0.53 * smooth(t, 0.72, 1.15) * (1 - smooth(t, 1.65, 2.36)))
+                return
+            }
+            default:
+                pose('sit', t % timing.sitLoop, dt)
+        }
+    }
 
-        // Slide to the lip, then fall under constant acceleration.
-        const hit = Math.max(0, time - strike)
-        const fall = Math.max(0, hit - timing.potSlide)
-        pot.position.set(last + 0.415 + hit * 1.6, 0.006 - 4.9 * fall * fall, 0.33 + hit * 0.28)
-        pot.rotation.z = -0.35 * smooth(hit, 0, timing.potSlide) - fall * 5
-        pot.visible = fall < timing.potFall
-        const follow = smooth(time, 0, timing.cameraFollow)
-        const finish = smooth(time, arrival - timing.zoomLead, arrival + timing.zoomTail)
-        const progress = Math.min(1, time / arrival)
-        camera.zoom = 1 + follow * 0.72 + finish * 0.55
+    function frame(plan: Sequence, cue: Cue, time: number, dt: number) {
+        restoreLook()
+        const t = time - cue.start
+        cat.position.set(center(cue.step), roofs[cue.step] + 0.005, z)
+        cat.rotation.y = 0.87
+        shadow.visible = true
+        if (cue.action.kind === 'jump') {
+            jump(cue, t, dt)
+        }
+        if (cue.action.kind !== 'jump') {
+            gesture(cue, t, dt)
+        }
+        shadow.position.copy(cat.position)
+        shadow.position.y = roofs[cue.step] + 0.008
+        if (cue.action.kind === 'jump' && cat.position.x > center(cue.step) + pitch / 2) {
+            shadow.position.y = roofs[cue.step + 1] + 0.008
+        }
+        props.frame(plan, time)
+        const follow = plan.cues.length === 1 ? 1 : smooth(time, 0, Math.min(timing.cameraFollow, plan.duration * 0.5))
+        const progress = cue.action.kind === 'jump' ? smooth(t, 0, cue.action.duration) : 0
+        const height = T.MathUtils.lerp(roofs[cue.step], roofs[cue.step + 1] ?? roofs[cue.step], progress)
+        camera.zoom = 1 + follow * (1.28 + 0.6 * smooth(time, plan.duration - 1.2, plan.duration))
         camera.position.copy(home)
-        camera.position.x += follow * (first + progress * jumps * pitch + 0.53)
-        camera.position.y += follow * (roofs[0] * (1 - progress) + 0.44 - 0.4 * finish - 2)
+        camera.position.x += follow * (first + (cue.step + progress) * pitch + 0.14)
+        camera.position.y += follow * (height + 0.4 - 2)
         camera.updateProjectionMatrix()
-        return time >= end
     }
     // Retain the seated body motion and borrow only the eyelid track from idle.
     const blink = required(
@@ -178,7 +213,7 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
     const head = required(cat.getObjectByName('Head'), 'Head')
     const tail = required(cat.getObjectByName('Tail_1'), 'Tail_1')
     const tip = required(cat.getObjectByName('Tail_2'), 'Tail_2')
-    const joints = [head, tail, tip, paw].map((bone) => ({ bone, base: bone.quaternion.clone() }))
+    const joints = [head, tail, tip, paw, wrist].map((bone) => ({ bone, base: bone.quaternion.clone() }))
     function turnJoint(bone: T.Object3D, x: number, y: number, z: number, angle: number) {
         required(bone.parent, bone.name).getWorldQuaternion(orientation)
         axis.set(x, y, z).applyQuaternion(orientation.invert())
@@ -200,11 +235,6 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
     function idle(time: number, reduced: boolean) {
         restoreLook()
         pose('sit', time % timing.sitLoop, 0)
-        for (const { bone, base } of joints) {
-            base.copy(bone.quaternion)
-        }
-        restLids.copy(lids.position)
-        looking = true
         // Slow down the seated gestures instead of freezing the entire rig.
         const t = reduced ? time * 0.55 : time
         const strength = reduced ? 0.45 : 1
@@ -227,24 +257,21 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
             lids.position.fromArray(sample.evaluate(blinkTime))
         }
     }
-    function reset() {
+    function reset(plan: Sequence) {
         restoreLook()
-        restoreArm()
         camera.position.copy(home)
         camera.zoom = 1
         camera.updateProjectionMatrix()
         mixer.stopAllAction()
         active = undefined
         stage.visible = true
-        cat.position.set(first - 0.24, roofs[0] + 0.005, 0.326)
+        cat.position.set(center(0), roofs[0] + 0.005, z)
         cat.rotation.y = 0.87
         shadow.visible = true
         shadow.material.opacity = 0.21
-        shadow.position.set(first - 0.24, roofs[0] + 0.008, 0.326)
+        shadow.position.set(center(0), roofs[0] + 0.008, z)
         pose('sit', 1.5, 0)
-        pot.visible = true
-        pot.rotation.z = 0
-        pot.position.set(last + 0.415, 0.006, 0.33)
+        props.reset(plan, first, roofs)
     }
     return { frame, reset, idle }
 }

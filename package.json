@@ -5,6 +5,7 @@
     "type": "module",
     "scripts": {
         "dev": "vite",
+        "studio": "vite --mode studio --port 8081 --open /studio.html",
         "build": "tsc --noEmit && vite build",
         "lint": "biome check --write ."
     },
