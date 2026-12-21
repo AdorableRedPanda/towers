@@ -1,11 +1,11 @@
 // Classical left Garside form in B5: Δ^power followed by simple braids.
 // A simple braid is uniquely encoded by the strand order at its bottom.
 // Only simple factors use permutations; the full braid keeps their order.
-import type {Move} from './game'
+export type Move = Readonly<{index: number, direction: 1 | -1}>
 
 const one='01234'
 const delta='43210'
-export type Braid={power:number, factors:string[]}
+export type Braid=Readonly<{power:number, factors:readonly string[]}>
 export const identity:Braid={power:0,factors:[]}
 export const key=({power,factors}:Braid)=>power+':'+factors.join('.')
 export const trivial=({power,factors}:Braid)=>power===0 && factors.length===0
@@ -54,7 +54,7 @@ export function append(braid:Braid,{index,direction}:Move):Braid{
     return {power,factors:fs}
 }
 
-export const normalize=(word:Move[])=>word.reduce(append,identity)
+export const normalize=(word:readonly Move[])=>word.reduce(append,identity)
 
 // Deterministic positive lift of a permutation via adjacent swaps.
 function lift(simple:string){
@@ -97,7 +97,7 @@ export function representative({power,factors}:Braid){
     return reduced
 }
 
-export function formatWord(word:number[]){
+export function formatWord(word:readonly number[]){
     if(!word.length)return 'e'
     const parts:string[]=[]
     for(let i=0;i<word.length;){

@@ -1,0 +1,65 @@
+import {colors} from './config'
+import {setupEditor} from './editor'
+import {createLevel, type Level, type Row} from './game'
+import {levels} from './levels'
+
+const menu=document.querySelector<HTMLElement>('#menu')!
+const game=document.querySelector('main')!
+const nextButton=document.querySelector<HTMLButtonElement>('#next')!
+const builtIn=levels.map(({name,word,goal})=>({name,goal,level:createLevel(word)}))
+const goalLabel=document.querySelector<HTMLElement>('#goal')!
+function showGoal(target:Row|null){
+    goalLabel.hidden=target===null
+    goalLabel.textContent='Цель'
+    if(!target)return
+    for(const tower of target){
+        const chip=document.createElement('span')
+        chip.style.backgroundColor='#'+colors[tower.id].toString(16)
+        chip.textContent=tower.id+' '+tower.height
+        goalLabel.append(chip)
+    }
+}
+
+export function setupMenu(onStart:(level:Level)=>void,onExit:()=>void){
+    let levelIndex=-1
+    function startLevel(next:Level,index=-1){
+        levelIndex=index
+        menu.hidden=true
+        game.hidden=false
+        document.querySelector('#title')!.textContent=builtIn[index]?.name??'Свой уровень'
+        showGoal(builtIn[index]?.goal??null)
+        nextButton.textContent=index>=0 && index+1<builtIn.length?'Дальше →':'В меню →'
+        onStart(next)
+    }
+    function showMenu(){
+        onExit()
+        game.hidden=true
+        menu.hidden=false
+    }
+    const list=document.querySelector('#levels')!
+    builtIn.forEach(({name,level},index)=>{
+        const button=document.createElement('button')
+        const number=document.createElement('small')
+        number.textContent=String(index+1).padStart(2,'0')
+        const preview=document.createElement('span')
+        preview.className='skyline'
+        preview.setAttribute('aria-hidden','true')
+        for(const {id,height} of level.initial){
+            const tower=document.createElement('i')
+            tower.style.height=(8+height*11)+'%'
+            tower.style.backgroundColor='#'+colors[id].toString(16)
+            preview.append(tower)
+        }
+        button.append(preview,number,name)
+        button.onclick=()=>startLevel(level,index)
+        list.append(button)
+    })
+    document.querySelector<HTMLButtonElement>('#back')!.onclick=showMenu
+    nextButton.onclick=()=>{
+        const next=builtIn[levelIndex+1]
+        if(levelIndex>=0 && next)startLevel(next.level,levelIndex+1)
+        else showMenu()
+    }
+
+    setupEditor(next=>startLevel(next))
+}

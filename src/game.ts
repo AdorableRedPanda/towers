@@ -1,13 +1,17 @@
-import {append, identity, key, trivial, type Braid} from './braid.ts'
-export type Move = { index: number, direction: 1 | -1 }
-export type Tower = { id: string, height: number, crossings: number }
-export const goal = [5,4,3,2,1].map((height,i)=>({id:'ABCDE'[i],height,crossings:0}))
-export const towers = (row: Tower[]) => [6,...row.map(t=>t.height),0]
+import {append, identity, key, trivial, type Braid, type Move} from './braid'
+import {heights, maxWordLength} from './config'
+export type Tower = Readonly<{id:string, height:number, crossings:number}>
+export type Row = readonly Tower[]
+export type Choice = Readonly<{move:Move, next:Row}>
+const outOfBounds=({height}:Tower)=>height<heights.min || height>heights.max
+
+export const goal:Row = [5,4,3,2,1].map((height,i)=>({id:'ABCDE'[i],height,crossings:0}))
+export const towers = (row: Row) => [6,...row.map(t=>t.height),0]
 export const inverse = ({index, direction}: Move): Move =>
     ({index, direction: direction === 1 ? -1 : 1})
 
 
-export function apply(row: Tower[], {index, direction}: Move) {
+export function apply(row: Row, {index, direction}: Move):Row {
     const next = [...row]
     // Both strands participate in the same signed crossing.
     const cross = (tower: Tower) => ({...tower, crossings:tower.crossings+direction})
@@ -22,26 +26,24 @@ export function apply(row: Tower[], {index, direction}: Move) {
     return next
 }
 
-export function options(row: Tower[]) {
+export function options(row: Row):readonly Choice[] {
     return row.slice(1).flatMap((_,index) =>
         ([1,-1] as const).map(direction => {
             const move = {index,direction}
             return {move,next:apply(row,move)}
-        }).filter(({next})=>next.every(t=>t.height>=0 && t.height<=8))
+        }).filter(({next})=>!next.some(outOfBounds))
     )
 }
 
-
-
-function same(a:Tower[],b:Tower[]){
+function same(a:Row,b:Row){
     return a.length===b.length && a.every((t,i)=>t.id===b[i].id &&
         t.height===b[i].height && t.crossings===b[i].crossings)
 }
-export const solved=(row:Tower[])=>same(row,goal)
+export const matchesGoal=(row:Row)=>same(row,goal)
 
 export const defaultWord = '-2 -2 -1 -4 -4 -3 -2'
 
-export function parseWord(input:string):Move[]{
+export function parseWord(input:string):readonly Move[]{
     const source=input.trim().replaceAll('−','-')
         .replace(/[₀-₉]/g,c=>String('₀₁₂₃₄₅₆₇₈₉'.indexOf(c)))
         .replace(/[⁻⁺⁰¹²³⁴⁵⁶⁷⁸⁹]+/gu,s=>'^'+Array.from(s,c=>'0123456789-+'['⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺'.indexOf(c)]).join(''))
@@ -57,7 +59,7 @@ export function parseWord(input:string):Move[]{
         const index=Number(match[2])-1
         if(index<0||index>=goal.length-1)throw Error('Индекс '+match[2]+' вне диапазона 1–4.')
         const exponent=Number(match[3]??1)*(match[1]==='-'?-1:1)
-        if(word.length+Math.abs(exponent)>1000)throw Error('После раскрытия степеней допускается до 1000 ходов.')
+        if(word.length+Math.abs(exponent)>maxWordLength)throw Error('После раскрытия степеней допускается до '+maxWordLength+' ходов.')
         for(let j=0;j<Math.abs(exponent);j++)word.push({index,direction:exponent<0?-1:1})
         pos=token.lastIndex
         if(pos===source.length)break
@@ -69,28 +71,35 @@ export function parseWord(input:string):Move[]{
     return word
 }
 
-export function createLevel(input:string){
+export type Level = Readonly<{
+    input:string
+    initial:Row
+    scramble:readonly Move[]
+    braid:Braid
+    steps:ReadonlyMap<string,number>
+    solution:readonly Move[]
+}>
+
+export function createLevel(input:string):Level{
     const scramble=parseWord(input)
-    const path=[goal]
+    let initial=goal
     let braid=identity
     const steps=new Map([[key(identity),0]])
     for(const [i,m] of scramble.entries()){
-        const next=apply(path[i],m)
-        const bad=next.find(t=>t.height<0||t.height>8)
-        if(bad)throw Error('Ход '+(i+1)+' ('+((m.index+1)*m.direction)+') даёт башне '+bad.id+' высоту '+bad.height+'. Допустимо от 0 до 8.')
-        path.push(next)
+        const next=apply(initial,m)
+        const bad=next.find(outOfBounds)
+        if(bad)throw Error('Ход '+(i+1)+' ('+((m.index+1)*m.direction)+') даёт башне '+bad.id+' высоту '+bad.height+'. Допустимо от '+heights.min+' до '+heights.max+'.')
+        initial=next
         braid=append(braid,m)
         const state=key(braid)
         if(!steps.has(state))steps.set(state,i+1)
     }
-    const initial=path[path.length-1]
     if(trivial(braid))throw Error('Слово равно e. Коса уже распутана.')
     return {input,initial,scramble,braid,steps,solution:[...scramble].reverse().map(inverse)}
 }
-export type Level=ReturnType<typeof createLevel>
 export const defaultLevel=createLevel(defaultWord)
 
-export function suggest(moves:Move[],level:Level=defaultLevel,braid:Braid=moves.reduce(append,level.braid)){
+export function suggest(moves:readonly Move[],level:Level=defaultLevel,braid:Braid=moves.reduce(append,level.braid)){
     const {steps,scramble}=level
     const step=steps.get(key(braid))??-1
     if(step>0)return inverse(scramble[step-1])

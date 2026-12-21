@@ -1,12 +1,14 @@
 import {createLevel, defaultLevel, defaultWord, type Level} from './game'
 
+import {colors} from './config'
+
 const key='towers.word.v1'
 export function loadLevel(){
     try{return createLevel(localStorage.getItem(key)??defaultWord)}
     catch{return defaultLevel}
 }
 
-export function setupEditor(colors:Record<string,number>, play:(level:Level)=>void){
+export function setupEditor(play:(level:Level)=>void){
     const dialog=document.querySelector<HTMLDialogElement>('#editor')!
     const word=document.querySelector<HTMLTextAreaElement>('#word')!
     const preview=document.querySelector<HTMLElement>('#preview')!

@@ -7,4 +7,4 @@ export const levels = [
     {name:'Встречное движение', word:'1 -3 2 -4', goal:null},
     {name:'С края на край', word:'-4 -3 -2 -1 -2', goal:null},
     {name:'Клубок', word:defaultWord, goal:null},
-]
+] as const
