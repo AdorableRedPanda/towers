@@ -1,5 +1,5 @@
 import { timing } from '../config'
-import { goal } from '../game'
+import { towerIds } from '../game'
 
 function jump(label: string, approach: number, flight: number, lift: number, prepare = 0) {
     return { kind: 'jump', label, approach, flight, lift, prepare, duration: prepare + approach + flight } as const
@@ -14,7 +14,7 @@ export const actions = {
     groom: { kind: 'gesture', label: 'Умыться', duration: 3.8 },
     chase_tail: { kind: 'gesture', label: 'Поймать хвост', duration: 4.4 },
     wave: { kind: 'gesture', label: 'Помахать', duration: 2.15 },
-    yarn: { kind: 'prop', label: 'Катнуть клубок', duration: 2.5 },
+    yarn: { kind: 'prop', label: 'Смахнуть клубок', duration: 1.58 },
     pot: { kind: 'prop', label: 'Сбить цветок', duration: timing.strike + timing.afterStrike },
     sit: { kind: 'rest', label: 'Присесть', duration: 1.8 },
     sleep: { kind: 'rest', label: 'Уснуть', duration: timing.sleepDuration },
@@ -22,7 +22,10 @@ export const actions = {
 } as const
 export type Action = keyof typeof actions
 export type Script = readonly Action[]
-export const maxJumps = goal.length + 1
+export const platforms = ['start', ...towerIds, 'end'] as const
+export const maxJumps = platforms.length - 1
+export type Props = Readonly<Partial<Record<(typeof platforms)[number], 'pot' | 'yarn'>>>
+export type Scene = Readonly<{ finale: Script; props: Props }>
 export function sequence(script: Script) {
     let duration = 0
     let steps = 0

@@ -1,4 +1,4 @@
-import type { Script } from './animation/sequence'
+import type { Scene } from './animation/sequence'
 import { colors } from './config'
 import { setupEditor } from './editor'
 import { createLevel, type Level, type Row } from './game'
@@ -24,7 +24,7 @@ function showGoal(target: Row | null) {
     }
 }
 
-export function setupMenu(onStart: (level: Level, script: Script) => void, onExit: () => void) {
+export function setupMenu(onStart: (level: Level, scene: Scene) => void, onExit: () => void) {
     let levelIndex = -1
     function startLevel(next: Level, index = -1) {
         levelIndex = index
@@ -33,7 +33,7 @@ export function setupMenu(onStart: (level: Level, script: Script) => void, onExi
         element('#title').textContent = builtIn[index]?.name ?? 'Свой уровень'
         showGoal(builtIn[index]?.goal ?? null)
         nextButton.textContent = index >= 0 && index + 1 < builtIn.length ? 'Дальше →' : 'В меню →'
-        onStart(next, levels[index]?.finale ?? levels[0].finale)
+        onStart(next, levels[index] ?? levels[0])
     }
     function showMenu() {
         onExit()

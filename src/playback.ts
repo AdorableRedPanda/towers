@@ -1,8 +1,10 @@
-import { type Script, sequence } from './animation/sequence'
+import { createProps } from './animation/props'
+import { type Scene, sequence } from './animation/sequence'
 import { timing } from './config'
 import { loadFinale } from './finale'
 import { camera, clearOverlay, paint, roofAnchors, scene } from './renderer'
 
+const props = createProps(roofAnchors)
 let plan = sequence([])
 let paused = false
 export function togglePause() {
@@ -13,10 +15,10 @@ export function togglePause() {
 let finale: Awaited<ReturnType<typeof loadFinale>> | undefined
 let loading: ReturnType<typeof loadFinale> | undefined
 function getFinale() {
-    loading ??= loadFinale(scene, camera, roofAnchors)
+    loading ??= loadFinale(scene, camera)
         .then((clip) => {
             finale = clip
-            clip.reset(plan)
+            clip.reset()
             return clip
         })
         .catch((error) => {
@@ -28,15 +30,17 @@ function getFinale() {
 let playing = false
 let finaleFrame = 0
 let generation = 0
-export function stopFinale(script?: Script) {
-    if (script) {
-        plan = sequence(script)
+export function stopFinale(level?: Scene) {
+    if (level) {
+        plan = sequence(level.finale)
+        props.place(level.props, plan)
     }
     paused = false
     generation++
     cancelAnimationFrame(finaleFrame)
     playing = false
-    finale?.reset(plan)
+    props.frame(0)
+    finale?.reset()
 }
 export async function celebrate(onDone: (failed: boolean) => void, onCue?: (index: number) => void) {
     stopFinale()
@@ -67,6 +71,7 @@ export async function celebrate(onDone: (failed: boolean) => void, onCue?: (inde
                 index++
                 onCue?.(index)
             }
+            props.frame(elapsed)
             clip.frame(plan, plan.cues[index], elapsed, dt)
             const done = elapsed >= plan.duration
             paint()

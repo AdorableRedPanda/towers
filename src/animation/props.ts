@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { timing } from '../config'
-import type { Sequence } from './sequence'
+import { type Props, platforms, type Sequence } from './sequence'
 
 function flowerpot() {
     const pot = new T.Group()
@@ -45,32 +45,47 @@ function yarnBall() {
 }
 
 export function createProps(anchors: readonly T.Group[]) {
-    const group = new T.Group()
-    const pot = flowerpot()
-    const ball = yarnBall()
-    group.add(pot, ball)
-    function frame(plan: Sequence, time: number) {
-        pot.visible = ball.visible = false
-        const cue = plan.cues.find((c) => c.action.kind === 'prop' && c.end > time)
-        if (!cue) {
-            return
+    const velocity = new T.Vector3(-0.68, 0, 1.42)
+    const rollAxis = new T.Vector3(0, 1, 0).cross(velocity).normalize()
+    const templates = { pot: flowerpot(), yarn: yarnBall() }
+    const placed: Array<{ model: T.Group; type: keyof typeof templates; strike: number }> = []
+
+    function place(props: Props, plan: Sequence) {
+        for (const { model } of placed) {
+            model.removeFromParent()
         }
-        const anchor = anchors[cue.step]
-        if (group.parent !== anchor) {
-            anchor.add(group)
-        }
-        const x = 0.415
-        const hit = Math.max(0, time - cue.start - timing.strike)
-        const fall = Math.max(0, hit - timing.potSlide)
-        if (cue.id === 'pot') {
-            pot.visible = fall < timing.potFall
-            pot.position.set(x + hit * 1.6, 0.006 - 4.9 * fall * fall, 0.27 + hit * 0.28)
-            pot.rotation.z = -0.35 * T.MathUtils.smoothstep(hit, 0, timing.potSlide) - fall * 5
-            return
-        }
-        ball.visible = fall < timing.potFall
-        ball.position.set(x + hit * 0.68, 0.15 + hit * 1.5 - 4.9 * fall * fall, 0.27 + hit * 1.85)
-        ball.rotation.x = hit * 12
+        placed.length = 0
+        platforms.forEach((platform, step) => {
+            const type = props[platform]
+            if (!type) {
+                return
+            }
+            const model = templates[type].clone()
+            anchors[step].add(model)
+            const cue = plan.cues.find((c) => c.step === step && c.id === type)
+            const contact = type === 'yarn' ? timing.yarnStrike : timing.strike
+            const strike = cue ? cue.start + contact : Infinity
+            placed.push({ model, type, strike })
+        })
     }
-    return { frame }
+
+    function frame(time: number) {
+        for (const { model, type, strike } of placed) {
+            const x = 0.415
+            const hit = Math.max(0, time - strike)
+            if (type === 'pot') {
+                const fall = Math.max(0, hit - timing.potSlide)
+                model.visible = fall < timing.potFall
+                model.position.set(x + hit * 1.6, 0.006 - 4.9 * fall * fall, 0.27 + hit * 0.28)
+                model.rotation.z = -0.35 * T.MathUtils.smoothstep(hit, 0, timing.potSlide) - fall * 5
+                continue
+            }
+            // Roll to the front edge before gravity takes over.
+            const fall = Math.max(0, hit - (0.55 - 0.27) / velocity.z)
+            model.visible = fall < 1
+            model.position.set(x + hit * velocity.x, 0.15 - 4.9 * fall * fall, 0.27 + hit * velocity.z)
+            model.quaternion.setFromAxisAngle(rollAxis, (hit * velocity.length()) / 0.15)
+        }
+    }
+    return { place, frame }
 }

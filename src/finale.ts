@@ -1,17 +1,15 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { createProps } from './animation/props'
 import type { Cue, Sequence } from './animation/sequence'
 import { layout, timing } from './config'
 import { goal, towers } from './game'
 import { required } from './required'
 
-export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera, anchors: readonly T.Group[]) {
+export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
     const gltf = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}vuena/animal_cat.glb`)
     const cat = gltf.scene
     required(cat.getObjectByName('cat_LOD1'), 'cat_LOD1').visible = false
     cat.scale.setScalar(1.48)
-    const props = createProps(anchors)
     const shadow = new T.Mesh(
         new T.CircleGeometry(1, 32),
         new T.MeshBasicMaterial({
@@ -199,6 +197,27 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera, a
         cat.position.y += (cat.position.y - bottom) * lower
     }
 
+    function swatYarn(t: number, dt: number) {
+        pose('idle', t, dt)
+        const strike = timing.yarnStrike
+        const lean = smooth(t, 0, 0.65) - smooth(t, 1.08, 1.58)
+        const lift = smooth(t, 0.32, 0.76) - smooth(t, 1.13, 1.48)
+        const sweep = smooth(t, strike - 0.16, strike + 0.24)
+        const follow = smooth(t, strike, 1.21) - smooth(t, 1.24, 1.58)
+
+        // Reach behind the ball, then sweep the paw across the front of the roof.
+        cat.rotation.y += 0.65 * lean - 0.55 * follow
+        cat.position.x += 0.13 * lean
+        cat.position.z -= 0.11 * lean - 0.17 * follow
+        turnJoint(paw, 0, 0, 1, (1.92 - 0.45 * sweep) * lift)
+        turnJoint(wrist, 0, 0, 1, -0.36 * lift)
+        turnJoint(paw, 0, 1, 0, (1.14 - 2.36 * sweep) * lift)
+        turnJoint(head, 0, 0, 1, -0.38 * lean)
+        turnJoint(head, 0, 1, 0, -0.5 * follow)
+        turnJoint(head, 1, 0, 0, 0.56 * follow)
+        turnJoint(tip, 0, 1, 0, 0.64 * lift * Math.sin(t * 8))
+    }
+
     function gesture(cue: Cue, t: number, dt: number) {
         const u = t / cue.action.duration
         const envelope = smooth(u, 0, 0.21) * (1 - smooth(u, 0.78, 1))
@@ -237,17 +256,18 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera, a
             case 'sleep':
                 settle(t, dt)
                 return
-            case 'pot':
-            case 'yarn': {
+            case 'yarn':
+                swatYarn(t, dt)
+                return
+            case 'pot': {
                 const hit = t < timing.attack
                 cat.rotation.y += 0.56 * smooth(t, 0, 0.22) * (1 - smooth(t, timing.attack, timing.turnEnd))
                 pose(hit ? 'attack' : 'sit', hit ? t : t - timing.attack, dt)
                 const reach =
                     smooth(t, timing.reachStart, timing.strike) * (1 - smooth(t, timing.retract, timing.reachEnd))
-                const batting = cue.id === 'yarn'
                 cat.position.x += reach * 0.08
-                turnJoint(paw, 0, 0, 1, reach * (batting ? 1.36 : 2.15))
-                turnJoint(wrist, 0, 0, 1, -reach * (batting ? 0.28 : 0.96))
+                turnJoint(paw, 0, 0, 1, reach * 2.15)
+                turnJoint(wrist, 0, 0, 1, -reach * 0.96)
                 turnJoint(head, 0, 0, 1, -0.53 * smooth(t, 0.72, 1.15) * (1 - smooth(t, 1.65, 2.36)))
                 return
             }
@@ -273,7 +293,6 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera, a
         if (cue.action.kind === 'jump' && cat.position.x > center(cue.step) + pitch / 2) {
             shadow.position.y = roofs[cue.step + 1] + 0.008
         }
-        props.frame(plan, time)
         const follow = plan.cues.length === 1 ? 1 : smooth(time, 0, Math.min(timing.cameraFollow, plan.duration * 0.5))
         const progress = cue.action.kind === 'jump' ? smooth(t, 0, cue.action.duration) : 0
         const height = T.MathUtils.lerp(roofs[cue.step], roofs[cue.step + 1] ?? roofs[cue.step], progress)
@@ -343,7 +362,7 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera, a
             lids.position.fromArray(sample.evaluate(blinkTime))
         }
     }
-    function reset(plan: Sequence) {
+    function reset() {
         restoreLook()
         camera.position.copy(home)
         camera.zoom = 1
@@ -357,7 +376,6 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera, a
         shadow.material.opacity = 0.21
         shadow.position.set(center(0), roofs[0] + 0.008, z)
         pose('sit', 1.5, 0)
-        props.frame(plan, 0)
     }
     return { frame, reset, idle }
 }

@@ -42,6 +42,7 @@ export const timing = {
     flight: 0.56,
     reachStart: 0.2,
     strike: 0.48,
+    yarnStrike: 0.92,
     retract: 0.54,
     reachEnd: 0.86,
     attack: 1.2,

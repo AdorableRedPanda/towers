@@ -1,4 +1,4 @@
-import { type Action, actions, maxJumps, sequence } from './animation/sequence'
+import { type Action, actions, maxJumps, type Props, platforms, type Script, sequence } from './animation/sequence'
 import { goal } from './game'
 import { levels } from './levels'
 import { celebrate, isPlaying, setupIdle, stopFinale, togglePause } from './playback'
@@ -15,6 +15,17 @@ function button(text: string, click: () => void, title = text) {
     return item
 }
 
+// Standalone previews have no level to supply the scenery.
+function previewScene(finale: Script, props: Props = {}) {
+    const preview = { ...props }
+    for (const { id, step } of sequence(finale).cues) {
+        if (id === 'pot' || id === 'yarn') {
+            preview[platforms[step]] ??= id
+        }
+    }
+    return { finale, props: preview }
+}
+
 function setupStudio() {
     const preset = element<HTMLSelectElement>('#preset')
     const list = element('#sequence')
@@ -23,6 +34,7 @@ function setupStudio() {
     const status = element('#sceneStatus')
     const copy = element<HTMLButtonElement>('#copyScene')
     const draft: Action[] = [...levels[1].finale]
+    let props: Props = levels[1].props
     const jumps: HTMLButtonElement[] = []
     function draw() {
         if (isPlaying()) {
@@ -42,7 +54,7 @@ function setupStudio() {
         }
     }
     function reset() {
-        stopFinale(draft)
+        stopFinale(preset.value ? { finale: draft, props } : previewScene(draft, props))
         highlight(-1)
         status.textContent = ''
         play.textContent = '▶ Смотреть'
@@ -133,18 +145,21 @@ function setupStudio() {
     })
     preset.value = '1'
     preset.onchange = () => {
-        const script = preset.value ? levels[Number(preset.value)].finale : []
+        const level = preset.value ? levels[Number(preset.value)] : undefined
+        props = level?.props ?? {}
+        const script = level?.finale ?? []
         draft.splice(0, draft.length, ...script)
         render()
     }
     element('#clearScene').onclick = () => {
+        props = {}
         draft.length = 0
         edit()
     }
     function watch(only?: number) {
         reset()
         if (only !== undefined) {
-            stopFinale([draft[only]])
+            stopFinale(previewScene([draft[only]]))
         }
         pause.disabled = false
         play.textContent = '↻ Заново'

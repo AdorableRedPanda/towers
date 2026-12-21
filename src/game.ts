@@ -6,7 +6,8 @@ export type Row = readonly Tower[]
 export type Choice = Readonly<{ move: Move; next: Row }>
 const outOfBounds = ({ height }: Tower) => height < heights.min || height > heights.max
 
-export const goal: Row = [5, 4, 3, 2, 1].map((height, i) => ({ id: 'ABCDE'[i], height, crossings: 0 }))
+export const towerIds = ['A', 'B', 'C', 'D', 'E'] as const
+export const goal: Row = [5, 4, 3, 2, 1].map((height, i) => ({ id: towerIds[i], height, crossings: 0 }))
 export const towers = (row: Row) => [6, ...row.map((t) => t.height), 0]
 export function apply(row: Row, { index, direction }: Move): Row {
     const next = [...row]

@@ -1,5 +1,5 @@
 import { MathUtils } from 'three'
-import type { Script } from './animation/sequence'
+import type { Scene } from './animation/sequence'
 import type { Move } from './braid'
 import { timing } from './config'
 import { setupControls } from './controls'
@@ -60,10 +60,10 @@ function repeat() {
     void celebrate(showReplay)
 }
 
-function change(next: Session, move?: Move, script?: Script) {
+function change(next: Session, move?: Move, scene?: Scene) {
     cancelAnimationFrame(animation)
     if (!move) {
-        stopFinale(script)
+        stopFinale(scene)
     }
     const transition = session && move ? { from: session.row, move } : undefined
     session = next
@@ -119,8 +119,8 @@ bindActions(
 )
 
 setupMenu(
-    (level, script) => {
-        change(start(level), undefined, script)
+    (level, scene) => {
+        change(start(level), undefined, scene)
     },
     () => {
         cancelAnimationFrame(animation)
