@@ -1,36 +1,69 @@
 <!doctype html>
-<html lang="ru"><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Towers</title>
-<link rel="stylesheet" href="/src/game.css">
-<link rel="stylesheet" href="/src/menu.css"></head>
-<body>
-<nav id="menu" aria-label="Выбор уровня">
-<div><h1>Towers</h1><h2>Выберите уровень</h2></div>
-<div id="levels"></div>
-<button id="custom">＋ Ввести своё слово</button>
-</nav>
-<main hidden>
-<header><div class="play-title"><button id="back">‹ Меню</button><h1 id="title"></h1></div>
-<div id="goal" hidden></div>
-<div class="tools"><span id="count"></span><label><input type="checkbox" id="debug" aria-controls="current">Отладка</label></div>
-<output id="current" aria-label="Текущее слово"></output>
-</header>
-<div class="board"><section><canvas id="scene"></canvas><canvas id="input"></canvas></section></div>
-<div id="pairs"></div>
-<p id="hint"></p>
-<footer id="actions"><button id="undo">↶ Отменить</button><button id="suggest">Подсказка</button><button id="reset">Сбросить</button></footer>
-<footer id="finish" hidden><button id="again">Ещё раз</button><button id="replay" hidden>Повторить финал 🐾</button><button id="next">Дальше →</button></footer>
-</main><dialog id="editor" aria-labelledby="editor-title">
-<header><h2 id="editor-title">Конструктор уровней</h2><button id="close" aria-label="Закрыть">×</button></header>
-<label for="word">Слово в группе кос B₅</label>
-<p>Идём от цели слева направо. Число от 1 до 4 выбирает пару соседей. Например, 2 проводит вторую башню перед третьей, −2 — третью перед второй.</p>
-<textarea id="word" rows="3" spellcheck="false" placeholder="1 -2 3"></textarea>
-<small>Три записи одного слова<br>1 -2 -2 4 &nbsp; = &nbsp; σ₁σ₂⁻²σ₄ &nbsp; = &nbsp; s1 s2^-2 s4</small>
-<p id="status" role="status"></p>
-<div id="preview"></div>
-<small id="legend">Внутри — башня и высота, снизу — закрутка.</small>
-<footer><button id="example">Исходный уровень</button><button id="play">Играть</button></footer>
-</dialog>
-<script type="module" src="/src/main.ts"></script></body></html>
+<html lang="ru">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Towers</title>
+        <link rel="stylesheet" href="/src/game.css">
+        <link rel="stylesheet" href="/src/menu.css">
+    </head>
+    <body>
+        <nav id="menu" aria-label="Выбор уровня">
+            <div>
+                <h1>Towers</h1>
+                <h2>Выберите уровень</h2>
+            </div>
+            <div id="levels"></div>
+            <button type="button" id="custom">＋ Ввести своё слово</button>
+        </nav>
+        <main hidden>
+            <header>
+                <div class="play-title">
+                    <button type="button" id="back">‹ Меню</button>
+                    <h1 id="title">Свой уровень</h1>
+                </div>
+                <div id="goal" hidden></div>
+                <div class="tools">
+                    <span id="count"></span
+                    ><label><input type="checkbox" id="debug" aria-controls="current">Отладка</label>
+                </div>
+                <output id="current" aria-label="Текущее слово"></output>
+            </header>
+            <div class="board">
+                <section><canvas id="scene"></canvas><canvas id="input"></canvas></section>
+            </div>
+            <div id="pairs"></div>
+            <p id="hint"></p>
+            <footer id="actions">
+                <button type="button" id="undo">↶ Отменить</button><button type="button" id="suggest">Подсказка</button
+                ><button type="button" id="reset">Сбросить</button>
+            </footer>
+            <footer id="finish" hidden>
+                <button type="button" id="again">Ещё раз</button
+                ><button type="button" id="replay" hidden>Повторить финал 🐾</button
+                ><button type="button" id="next">Дальше →</button>
+            </footer>
+        </main>
+        <dialog id="editor" aria-labelledby="editor-title">
+            <header>
+                <h2 id="editor-title">Конструктор уровней</h2>
+                <button type="button" id="close" aria-label="Закрыть">×</button>
+            </header>
+            <label for="word">Слово в группе кос B₅</label>
+            <p>
+                Идём от цели слева направо. Число от 1 до 4 выбирает пару соседей. Например, 2 проводит вторую башню
+                перед третьей, −2 — третью перед второй.
+            </p>
+            <textarea id="word" rows="3" spellcheck="false" placeholder="1 -2 3"></textarea>
+            <small>Три записи одного слова<br>1 -2 -2 4 &nbsp; = &nbsp; σ₁σ₂⁻²σ₄ &nbsp; = &nbsp; s1 s2^-2 s4</small>
+            <p id="status" role="status"></p>
+            <div id="preview"></div>
+            <small id="legend">Внутри — башня и высота, снизу — закрутка.</small>
+            <footer>
+                <button type="button" id="example">Исходный уровень</button
+                ><button type="button" id="play">Играть</button>
+            </footer>
+        </dialog>
+        <script type="module" src="/src/main.ts"></script>
+    </body>
+</html>
