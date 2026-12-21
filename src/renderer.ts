@@ -1,8 +1,14 @@
 import * as T from 'three'
 import {colors, heights, layout} from './config'
-import {goal, towers, type Row} from './game'
+import {goal, towers, type Row, type Choice} from './game'
 import type {Move} from './braid'
-import type {Selection} from './controls'
+
+export type BoardView=Readonly<{
+    active:number
+    selected?:Choice
+    offsets:readonly number[]
+    choices:readonly Choice[]
+}>
 
 export type Motion=Readonly<{from:Row,move:Move,t:number}>
 
@@ -67,7 +73,7 @@ export function paint(){
 }
 export {scene,camera}
 
-export function drawBoard(row:Row,motion:Motion|undefined,{active:pair,selected,centers}:Selection){
+export function drawBoard(row:Row,motion:Motion|undefined,{active:pair,selected,offsets,choices}:BoardView){
     const display=motion?.from??row
     const levels=towers(display)
     clearOverlay()
@@ -158,10 +164,9 @@ export function drawBoard(row:Row,motion:Motion|undefined,{active:pair,selected,
         }
     }
     if(motion)return
-    const bounds=canvas.getBoundingClientRect()
-    centers.forEach((screenX,i)=>{
-        if(screenX===undefined)return
-        const center=(screenX-bounds.left)/scale
+    offsets.forEach((offset,i)=>{
+        if(!choices.some(c=>c.move.index===i))return
+        const center=width/2+offset/scale
         ctx.save()
         ctx.strokeStyle=pair===i?'#aa4711':'#8997a8'
         ctx.lineWidth=(pair===i?2.5:1.2)/scale

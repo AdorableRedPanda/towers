@@ -2,9 +2,6 @@ import {loadFinale} from './finale'
 import {camera,scene,paint,clearOverlay} from './renderer'
 import {timing} from './config'
 
-const actions=document.querySelector<HTMLElement>('#actions')!
-const finish=document.querySelector<HTMLElement>('#finish')!
-const replay=document.querySelector<HTMLButtonElement>('#replay')!
 let finale:Awaited<ReturnType<typeof loadFinale>>|undefined
 let loading:ReturnType<typeof loadFinale>|undefined
 function getFinale(){
@@ -21,20 +18,15 @@ let playing=false
 let finaleFrame=0
 let generation=0
 export function stopFinale(){
-    actions.hidden=false
-    finish.hidden=true
     generation++
     cancelAnimationFrame(finaleFrame)
     playing=false
     finale?.reset()
-    replay.hidden=true
 }
-export async function celebrate(){
+export async function celebrate(onDone:(failed:boolean)=>void){
     stopFinale()
     const id=generation
     playing=true
-    actions.hidden=true
-    finish.hidden=false
     clearOverlay()
     try{
         const clip=await getFinale()
@@ -46,7 +38,7 @@ export async function celebrate(){
             elapsed+=dt
             const done=clip.frame(elapsed,dt)
             paint()
-            if(done)replay.hidden=false
+            if(done)onDone(false)
             else finaleFrame=requestAnimationFrame(tick)
         }
         tick(previous)
@@ -54,12 +46,10 @@ export async function celebrate(){
         if(id!==generation)return
         console.error(error)
         playing=false
-        replay.hidden=false
-        document.querySelector('#hint')!.textContent='Готово! Не удалось загрузить финал. Попробуйте ещё раз.'
+        onDone(true)
     }
 }
 
-replay.onclick=celebrate
 export const isPlaying=()=>playing
 
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')

@@ -2,9 +2,12 @@ import {gesturePx} from './config'
 import {goal, type Choice} from './game'
 import type {Session} from './session'
 
-export function setupControls(commit:(action:Choice)=>void, redraw:()=>void){
-    let choices:Session['choices']=[]
-    let motion=false
+export function setupControls(
+    current:()=>Session|undefined,
+    moving:()=>boolean,
+    commit:(action:Choice)=>void,
+    onFocus:()=>void
+){
     let selected:Choice|undefined
     let press:{id:number,dragged:boolean,x:number,y:number,choice:Choice}|undefined
     let hovered=-1
@@ -19,16 +22,16 @@ export function setupControls(commit:(action:Choice)=>void, redraw:()=>void){
             const button=document.createElement('button')
             button.textContent=direction===1?'↷':'↶'
             group.append(button)
-            const choice=()=>choices.find(c=>c.move.index===index && c.move.direction===direction)
+            const choice=()=>current()?.choices.find(c=>c.move.index===index && c.move.direction===direction)
             function preview(){
-                if(!motion && !press)focusChoice(choice(),index)
+                if(!moving() && !press)focusChoice(choice(),index)
             }
             button.onpointerenter=preview
             button.onfocus=preview
-            button.onpointerleave=()=>{if(!press&&!motion)focusChoice(undefined,index)}
+            button.onpointerleave=()=>{if(!press&&!moving())focusChoice(undefined,index)}
             button.onpointerdown=e=>{
                 const action=choice()
-                if(!action||motion||press||e.button!==0)return
+                if(!action||moving()||press||e.button!==0)return
                 button.setPointerCapture(e.pointerId)
                 press={id:e.pointerId,x:e.clientX,y:e.clientY,dragged:false,choice:action}
                 focusChoice(action,index)
@@ -48,11 +51,11 @@ export function setupControls(commit:(action:Choice)=>void, redraw:()=>void){
             }
             button.onclick=e=>{
                 const action=choice()
-                if(e.detail===0 && action && !motion && !press)commit(action)
+                if(e.detail===0 && action && !moving() && !press)commit(action)
             }
             return {button,direction,choice}
         })
-        group.onpointerenter=()=>{if(!press&&!motion)focusChoice(undefined,index)}
+        group.onpointerenter=()=>{if(!press&&!moving())focusChoice(undefined,index)}
         group.onpointerleave=()=>{if(!press)cancel()}
         group.addEventListener('focusout',e=>{if(!group.contains(e.relatedTarget as Node)&&!press)cancel()})
         strip.append(group)
@@ -69,7 +72,7 @@ export function setupControls(commit:(action:Choice)=>void, redraw:()=>void){
         if(index!==hovered || choice!==selected){
             hovered=index
             selected=choice
-            redraw()
+            onFocus()
         }
     }
     function cancel(){
@@ -85,40 +88,46 @@ export function setupControls(commit:(action:Choice)=>void, redraw:()=>void){
         selected=press=undefined
     }
 
-    function update(state:Session, moving:boolean, suggested?:Choice):Selection{
-        choices=state.choices
-        motion=moving
-        strip.style.pointerEvents=moving?'none':'auto'
-        const active=hovered>=0?hovered:suggested?.move.index??-1
-        const {row}=state
+    function updatePosition({row,choices}:Session){
+        reset()
         groups.forEach(({group,label,actions},i)=>{
             const a=row[i],b=row[i+1]
             label.textContent=a.id+' · '+b.id
             group.setAttribute('aria-label','Пара '+a.id+' и '+b.id)
-            group.classList.toggle('active',i===active)
-            group.classList.toggle('empty',!actions.some(item=>item.choice()))
+            group.classList.toggle('empty',!choices.some(c=>c.move.index===i))
             for(const {button,direction,choice} of actions){
-                const c=choice()
-                button.disabled=!c||!!motion
-                button.hidden=!c
-                button.classList.toggle('marked',!!c && (c===selected || c===suggested))
+                button.hidden=!choice()
                 const front=direction===1?a:b,back=direction===1?b:a
                 button.setAttribute('aria-label',front.id+' перед '+back.id)
             }
         })
-        const centers=groups.map(({group})=>{
-            if(moving||group.classList.contains('empty'))return
-            const rect=group.getBoundingClientRect()
-            return rect.left+rect.width/2
-        })
-        return {active,selected,centers}
     }
 
-    return {reset,update,setWidth:(width:number)=>strip.style.setProperty('--pairs-width',width+'px')}
-}
+    function lock(locked:boolean){
+        strip.style.pointerEvents=locked?'none':'auto'
+        for(const {actions} of groups){
+            for(const {button} of actions)button.disabled=locked||!!button.hidden
+        }
+    }
 
-export type Selection = Readonly<{
-    active:number
-    selected:Choice|undefined
-    centers:readonly (number|undefined)[]
-}>
+    function highlight(suggested?:Choice){
+        const active=hovered>=0?hovered:suggested?.move.index??-1
+        groups.forEach(({group,actions},i)=>{
+            group.classList.toggle('active',i===active)
+            for(const {button,choice} of actions){
+                const c=choice()
+                button.classList.toggle('marked',!!c && (c===selected || c===suggested))
+            }
+        })
+        return {active,selected}
+    }
+
+    // Both the strip and the canvas are centered on the same axis.
+    function resize(width:number){
+        strip.style.setProperty('--pairs-width',width+'px')
+        const spacing=strip.getBoundingClientRect().width/groups.length
+        return groups.map((_,i)=>(i-(groups.length-1)/2)*spacing)
+    }
+
+    return {reset,updatePosition,lock,highlight,resize}
+}
