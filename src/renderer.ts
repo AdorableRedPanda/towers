@@ -55,7 +55,9 @@ const pairWidth = (goal.length - 1) * (point(towerSpacing, 0)[0] - point(0, 0)[0
 export function observeBoard(resize: (width: number) => void) {
     new ResizeObserver(() => {
         const size = canvas.getBoundingClientRect().width
-        if (!size) return
+        if (!size) {
+            return
+        }
         scale = size / width
         const density = scale * devicePixelRatio
         canvas.width = Math.round(width * density)
@@ -115,7 +117,9 @@ export function drawBoard(
         const pitch = (top + 0.22 - cap) / Math.max(1, count)
         slices.forEach((slice, j) => {
             slice.visible = j < count
-            if (!slice.visible) return
+            if (!slice.visible) {
+                return
+            }
             slice.material.color.copy(body.material.color)
             slice.material.emissive.copy(body.material.emissive)
             slice.scale.set(0.8, pitch * 0.985, 0.8)
@@ -143,7 +147,9 @@ export function drawBoard(
             ctx.fillText(text, bx, by, 88)
             ctx.restore()
         }
-        if (!fixed) labels.push({ x: px, y: py - 14, text: (tower ? `${tower.id} ` : '') + Math.round(height), z })
+        if (!fixed) {
+            labels.push({ x: px, y: py - 14, text: (tower ? `${tower.id} ` : '') + Math.round(height), z })
+        }
     })
     paint()
     ctx.font = `bold ${Math.min(32, 20 / scale)}px system-ui`
@@ -173,9 +179,13 @@ export function drawBoard(
             ctx.restore()
         }
     }
-    if (motion) return
+    if (motion) {
+        return
+    }
     offsets.forEach((offset, i) => {
-        if (!choices.some((c) => c.move.index === i)) return
+        if (!choices.some((c) => c.move.index === i)) {
+            return
+        }
         const center = width / 2 + offset / scale
         ctx.save()
         ctx.strokeStyle = pair === i ? '#aa4711' : '#8997a8'

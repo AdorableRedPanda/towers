@@ -12,7 +12,9 @@ const goalLabel = element<HTMLElement>('#goal')
 function showGoal(target: Row | null) {
     goalLabel.hidden = target === null
     goalLabel.textContent = 'Цель'
-    if (!target) return
+    if (!target) {
+        return
+    }
     for (const tower of target) {
         const chip = document.createElement('span')
         chip.style.backgroundColor = `#${colors[tower.id].toString(16)}`
@@ -58,8 +60,11 @@ export function setupMenu(onStart: (level: Level) => void, onExit: () => void) {
     element<HTMLButtonElement>('#back').onclick = showMenu
     nextButton.onclick = () => {
         const next = builtIn[levelIndex + 1]
-        if (levelIndex >= 0 && next) startLevel(next.level, levelIndex + 1)
-        else showMenu()
+        if (levelIndex >= 0 && next) {
+            startLevel(next.level, levelIndex + 1)
+            return
+        }
+        showMenu()
     }
 
     setupEditor((next) => startLevel(next))

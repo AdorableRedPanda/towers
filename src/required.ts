@@ -1,5 +1,7 @@
 export function required<T>(value: T | null | undefined, name: string): T {
-    if (value == null) throw new Error(`Не найден обязательный элемент: ${name}`)
+    if (value == null) {
+        throw new Error(`Не найден обязательный элемент: ${name}`)
+    }
     return value
 }
 

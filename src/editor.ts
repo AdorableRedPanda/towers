@@ -54,7 +54,9 @@ export function setupEditor(play: (level: Level) => void) {
     }
     element<HTMLButtonElement>('#close').onclick = () => dialog.close()
     start.onclick = () => {
-        if (!draft) return
+        if (!draft) {
+            return
+        }
         try {
             localStorage.setItem(key, draft.input)
         } catch {

@@ -21,14 +21,18 @@ export function start(level: Level) {
 }
 
 export function play(state: Session, choice: Choice) {
-    if (!state.choices.includes(choice)) throw Error('Ход недоступен в текущей позиции.')
+    if (!state.choices.includes(choice)) {
+        throw Error('Ход недоступен в текущей позиции.')
+    }
     const { level, braid, moves } = state
     return position(level, choice.next, append(braid, choice.move), [...moves, choice.move])
 }
 
 export function undo(state: Session) {
     const last = state.moves.at(-1)
-    if (!last) return
+    if (!last) {
+        return
+    }
     const move = inverse(last)
     const next = position(state.level, apply(state.row, move), append(state.braid, move), state.moves.slice(0, -1))
     return { move, next }
@@ -47,14 +51,21 @@ export function requestHint(state: Session): Session {
 function suggest({ level, braid, moves }: Session) {
     const { steps, scramble } = level
     const step = steps.get(key(braid)) ?? -1
-    if (step > 0) return inverse(scramble[step - 1])
-    if (step === 0) return
+    if (step > 0) {
+        return inverse(scramble[step - 1])
+    }
+    if (step === 0) {
+        return
+    }
     // Retrace deviations without repeating moves already reversed.
     const stack: Move[] = []
     for (const move of moves) {
         const last = stack.at(-1)
-        if (last && last.index === move.index && last.direction === -move.direction) stack.pop()
-        else stack.push(move)
+        if (last && last.index === move.index && last.direction === -move.direction) {
+            stack.pop()
+            continue
+        }
+        stack.push(move)
     }
     const last = stack.at(-1)
     return last && inverse(last)

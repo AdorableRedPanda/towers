@@ -26,64 +26,92 @@ export function setupControls(
             const choice = () =>
                 current()?.choices.find((c) => c.move.index === index && c.move.direction === direction)
             function preview() {
-                if (!moving() && !press) focusChoice(choice(), index)
+                if (!moving() && !press) {
+                    focusChoice(choice(), index)
+                }
             }
             button.onpointerenter = preview
             button.onfocus = preview
             button.onpointerleave = () => {
-                if (!press && !moving()) focusChoice(undefined, index)
+                if (!press && !moving()) {
+                    focusChoice(undefined, index)
+                }
             }
             button.onpointerdown = (e) => {
                 const action = choice()
-                if (!action || moving() || press || e.button !== 0) return
+                if (!action || moving() || press || e.button !== 0) {
+                    return
+                }
                 button.setPointerCapture(e.pointerId)
                 press = { id: e.pointerId, x: e.clientX, y: e.clientY, dragged: false, choice: action }
                 focusChoice(action, index)
             }
             button.onpointermove = (e) => {
-                if (!press || press.id !== e.pointerId) return
+                if (!press || press.id !== e.pointerId) {
+                    return
+                }
                 focusChoice(gesture(e), index)
             }
             button.onpointerup = (e) => {
-                if (!press || press.id !== e.pointerId) return
+                if (!press || press.id !== e.pointerId) {
+                    return
+                }
                 const action = gesture(e)
-                if (action && action === selected) commit(action)
-                else cancel()
+                if (!action || action !== selected) {
+                    cancel()
+                    return
+                }
+                commit(action)
             }
             button.onpointercancel = button.onlostpointercapture = (e) => {
-                if (press?.id === e.pointerId) cancel()
+                if (press?.id === e.pointerId) {
+                    cancel()
+                }
             }
             button.onclick = (e) => {
                 const action = choice()
-                if (e.detail === 0 && action && !moving() && !press) commit(action)
+                if (e.detail === 0 && action && !moving() && !press) {
+                    commit(action)
+                }
             }
             return { button, direction, choice }
         })
         group.onpointerenter = () => {
-            if (!press && !moving()) focusChoice(undefined, index)
+            if (!press && !moving()) {
+                focusChoice(undefined, index)
+            }
         }
         group.onpointerleave = () => {
-            if (!press) cancel()
+            if (!press) {
+                cancel()
+            }
         }
         group.addEventListener('focusout', (e) => {
-            if (!group.contains(e.relatedTarget as Node) && !press) cancel()
+            if (!group.contains(e.relatedTarget as Node) && !press) {
+                cancel()
+            }
         })
         strip.append(group)
         return { group, label, actions }
     })
 
     function gesture(e: PointerEvent) {
-        if (!press) return
+        if (!press) {
+            return
+        }
         const dx = e.clientX - press.x,
             dy = e.clientY - press.y
-        if (Math.hypot(dx, dy) >= gesturePx.dragThreshold) press.dragged = true
+        if (Math.hypot(dx, dy) >= gesturePx.dragThreshold) {
+            press.dragged = true
+        }
         if (
             !press.dragged ||
             (dx * press.choice.move.direction > gesturePx.minTravel &&
                 Math.abs(dy) < gesturePx.maxVerticalDrift &&
                 Math.abs(dx) < gesturePx.maxTravel)
-        )
+        ) {
             return press.choice
+        }
     }
     function focusChoice(choice: Choice | undefined, index: number) {
         if (index !== hovered || choice !== selected) {
@@ -99,7 +127,9 @@ export function setupControls(
 
     window.addEventListener('blur', cancel)
     window.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') cancel()
+        if (e.key === 'Escape') {
+            cancel()
+        }
     })
 
     function reset() {
@@ -127,7 +157,9 @@ export function setupControls(
     function lock(locked: boolean) {
         strip.style.pointerEvents = locked ? 'none' : 'auto'
         for (const { actions } of groups) {
-            for (const { button } of actions) button.disabled = locked || !!button.hidden
+            for (const { button } of actions) {
+                button.disabled = locked || !!button.hidden
+            }
         }
     }
 

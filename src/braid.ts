@@ -9,7 +9,9 @@ type Simple = readonly number[]
 export type Braid = Readonly<{ strands: number; power: number; factors: readonly Simple[] }>
 
 export function identity(strands: number): Braid {
-    if (!Number.isSafeInteger(strands) || strands < 2) throw RangeError('Нужно минимум две нити.')
+    if (!Number.isSafeInteger(strands) || strands < 2) {
+        throw RangeError('Нужно минимум две нити.')
+    }
     return { strands, power: 0, factors: [] }
 }
 
@@ -48,14 +50,19 @@ function weight(a: Simple, b: Simple): [Simple, Simple] {
 
 export function append(braid: Braid, { index, direction }: Move): Braid {
     const { strands } = braid
-    if (!Number.isInteger(index) || index < 0 || index >= strands - 1)
+    if (!Number.isInteger(index) || index < 0 || index >= strands - 1) {
         throw RangeError('Недопустимый индекс порождающей.')
+    }
     let { power } = braid
     // σᵢ⁻¹ = Δ⁻¹ (Δ σᵢ⁻¹); moving Δ⁻¹ left conjugates every factor.
     const fs = direction === 1 ? braid.factors.slice() : braid.factors.map(flip)
-    if (direction === -1) power--
+    if (direction === -1) {
+        power--
+    }
     const factor = swap(direction === 1 ? ordered(strands) : reversed(strands), index)
-    if (!factor.every((v, j) => v === j)) fs.push(factor)
+    if (!factor.every((v, j) => v === j)) {
+        fs.push(factor)
+    }
     // Recheck both neighbouring boundaries after a transfer.
     let i = fs.length - 2
     while (i >= 0 && i + 1 < fs.length) {
@@ -65,8 +72,10 @@ export function append(braid: Braid, { index, direction }: Move): Braid {
             continue
         }
         fs[i] = a
-        if (b.every((v, j) => v === j)) fs.splice(i + 1, 1)
-        else fs[i + 1] = b
+        fs[i + 1] = b
+        if (b.every((v, j) => v === j)) {
+            fs.splice(i + 1, 1)
+        }
         i = Math.max(0, i - 1)
     }
     while (fs[0]?.every((v, j) => v === strands - 1 - j)) {
@@ -107,11 +116,17 @@ export function representative({ strands, power, factors }: Braid) {
                   .map((n) => -n)
             : lift(delta)
     const out: number[] = []
-    for (let i = 0; i < Math.abs(extra); i++) out.push(...half)
+    for (let i = 0; i < Math.abs(extra); i++) {
+        out.push(...half)
+    }
     factors.forEach((s, i) => {
         const neg = negative.has(i)
-        if (neg) remaining--
-        if (remaining % 2) s = flip(s)
+        if (neg) {
+            remaining--
+        }
+        if (remaining % 2) {
+            s = flip(s)
+        }
         if (neg) {
             const complement = delta.map((c) => s.indexOf(c))
             out.push(
@@ -119,12 +134,17 @@ export function representative({ strands, power, factors }: Braid) {
                     .reverse()
                     .map((n) => -n),
             )
-        } else out.push(...lift(s))
+            return
+        }
+        out.push(...lift(s))
     })
     const reduced: number[] = []
     for (const n of out) {
-        if (reduced.at(-1) === -n) reduced.pop()
-        else reduced.push(n)
+        if (reduced.at(-1) === -n) {
+            reduced.pop()
+            continue
+        }
+        reduced.push(n)
     }
     return reduced
 }

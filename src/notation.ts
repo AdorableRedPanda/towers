@@ -9,7 +9,9 @@ export function parseWord(input: string, strands: number, maxWordLength: number)
             /[⁻⁺⁰¹²³⁴⁵⁶⁷⁸⁹]+/gu,
             (s) => `^${Array.from(s, (c) => '0123456789-+'['⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺'.indexOf(c)]).join('')}`,
         )
-    if (!source) throw Error('Введите хотя бы одну порождающую.')
+    if (!source) {
+        throw Error('Введите хотя бы одну порождающую.')
+    }
     const word: Move[] = []
     const token = /([+-]?)(?:σ|s)?([0-9]+)(?:\^([+-]?[0-9]+))?/iy
     const separator = /(?:\s*[,·*]\s*|\s+|(?=[σs]))/iy
@@ -17,29 +19,43 @@ export function parseWord(input: string, strands: number, maxWordLength: number)
     while (pos < source.length) {
         token.lastIndex = pos
         const match = token.exec(source)
-        if (!match) throw Error(`Не удалось прочитать фрагмент «${source.slice(pos, pos + 14)}». Пример: 1 -2 3.`)
+        if (!match) {
+            throw Error(`Не удалось прочитать фрагмент «${source.slice(pos, pos + 14)}». Пример: 1 -2 3.`)
+        }
         const index = Number(match[2]) - 1
-        if (index < 0 || index >= strands - 1) throw Error(`Индекс ${match[2]} вне диапазона 1–${strands - 1}.`)
+        if (index < 0 || index >= strands - 1) {
+            throw Error(`Индекс ${match[2]} вне диапазона 1–${strands - 1}.`)
+        }
         const exponent = Number(match[3] ?? 1) * (match[1] === '-' ? -1 : 1)
-        if (word.length + Math.abs(exponent) > maxWordLength)
+        if (word.length + Math.abs(exponent) > maxWordLength) {
             throw Error(`После раскрытия степеней допускается до ${maxWordLength} ходов.`)
-        for (let j = 0; j < Math.abs(exponent); j++) word.push({ index, direction: exponent < 0 ? -1 : 1 })
+        }
+        for (let j = 0; j < Math.abs(exponent); j++) {
+            word.push({ index, direction: exponent < 0 ? -1 : 1 })
+        }
         pos = token.lastIndex
-        if (pos === source.length) break
+        if (pos === source.length) {
+            break
+        }
         separator.lastIndex = pos
-        if (!separator.exec(source) || separator.lastIndex === source.length)
+        if (!separator.exec(source) || separator.lastIndex === source.length) {
             throw Error(`Проверьте запись после «${match[0]}». Разделяйте числа пробелами.`)
+        }
         pos = separator.lastIndex
     }
     return word
 }
 
 export function formatWord(word: readonly number[]) {
-    if (!word.length) return 'e'
+    if (!word.length) {
+        return 'e'
+    }
     const parts: string[] = []
     for (let i = 0; i < word.length; ) {
         let j = i + 1
-        while (word[j] === word[i]) j++
+        while (word[j] === word[i]) {
+            j++
+        }
         const count = j - i
         const exponent =
             count === 1 && word[i] > 0

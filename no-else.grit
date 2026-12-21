@@ -1,0 +1,7 @@
+JsElseClause() as $clause where {
+    register_diagnostic(
+        span = $clause,
+        message = "Не используйте else и else if. Завершите предыдущую ветку через return или continue.",
+        severity = "error"
+    )
+}

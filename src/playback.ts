@@ -33,7 +33,9 @@ export async function celebrate(onDone: (failed: boolean) => void) {
     clearOverlay()
     try {
         const clip = await getFinale()
-        if (id !== generation) return
+        if (id !== generation) {
+            return
+        }
         let elapsed = 0,
             previous = performance.now()
         function tick(now: number) {
@@ -42,12 +44,17 @@ export async function celebrate(onDone: (failed: boolean) => void) {
             elapsed += dt
             const done = clip.frame(elapsed, dt)
             paint()
-            if (done) onDone(false)
-            else finaleFrame = requestAnimationFrame(tick)
+            if (done) {
+                onDone(false)
+                return
+            }
+            finaleFrame = requestAnimationFrame(tick)
         }
         tick(previous)
     } catch (error) {
-        if (id !== generation) return
+        if (id !== generation) {
+            return
+        }
         console.error(error)
         playing = false
         onDone(true)
@@ -61,10 +68,14 @@ let lastIdle = 0
 export function setupIdle(visible: () => boolean, moving: () => boolean) {
     function idleTick(now: number) {
         requestAnimationFrame(idleTick)
-        if (!finale || playing || !visible() || document.hidden || now - lastIdle < 1000 / timing.idleFps) return
+        if (!finale || playing || !visible() || document.hidden || now - lastIdle < 1000 / timing.idleFps) {
+            return
+        }
         lastIdle = now
         finale.idle(now / 1000, reducedMotion.matches)
-        if (!moving()) paint()
+        if (!moving()) {
+            paint()
+        }
     }
     void getFinale()
         .then(() => requestAnimationFrame(idleTick))

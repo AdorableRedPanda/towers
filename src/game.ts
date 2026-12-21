@@ -17,10 +17,10 @@ export function apply(row: Row, { index, direction }: Move): Row {
     if (direction === 1) {
         next[index] = b
         next[index + 1] = { ...a, height: 2 * b.height - a.height }
-    } else {
-        next[index] = { ...b, height: 2 * a.height - b.height }
-        next[index + 1] = a
+        return next
     }
+    next[index] = { ...b, height: 2 * a.height - b.height }
+    next[index + 1] = a
     return next
 }
 
@@ -62,7 +62,7 @@ export function createLevel(input: string): Level {
     for (const [i, m] of scramble.entries()) {
         const next = apply(initial, m)
         const bad = next.find(outOfBounds)
-        if (bad)
+        if (bad) {
             throw Error(
                 'Ход ' +
                     (i + 1) +
@@ -78,12 +78,17 @@ export function createLevel(input: string): Level {
                     heights.max +
                     '.',
             )
+        }
         initial = next
         braid = append(braid, m)
         const state = key(braid)
-        if (!steps.has(state)) steps.set(state, i + 1)
+        if (!steps.has(state)) {
+            steps.set(state, i + 1)
+        }
     }
-    if (trivial(braid)) throw Error('Слово равно e. Коса уже распутана.')
+    if (trivial(braid)) {
+        throw Error('Слово равно e. Коса уже распутана.')
+    }
     return { input, initial, scramble, braid, steps, solution: [...scramble].reverse().map(inverse) }
 }
 export const defaultLevel = createLevel(defaultWord)

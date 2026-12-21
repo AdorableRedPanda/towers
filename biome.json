@@ -1,10 +1,48 @@
 {
     "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-    "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-    "files": { "includes": ["src/**", "index.html", "*.ts", "*.json"] },
-    "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 4, "lineWidth": 120 },
-    "javascript": { "formatter": { "quoteStyle": "single", "semicolons": "asNeeded" } },
-    "html": { "formatter": { "enabled": true } },
-    "linter": { "enabled": true, "rules": { "preset": "recommended" } },
-    "assist": { "actions": { "source": { "organizeImports": "on" } } }
+    "vcs": {
+        "enabled": true,
+        "clientKind": "git",
+        "useIgnoreFile": true
+    },
+    "files": {
+        "includes": ["src/**", "index.html", "*.ts", "*.json"]
+    },
+    "formatter": {
+        "enabled": true,
+        "indentStyle": "space",
+        "indentWidth": 4,
+        "lineWidth": 120
+    },
+    "javascript": {
+        "formatter": {
+            "quoteStyle": "single",
+            "semicolons": "asNeeded"
+        }
+    },
+    "html": {
+        "formatter": {
+            "enabled": true
+        }
+    },
+    "linter": {
+        "enabled": true,
+        "rules": {
+            "preset": "recommended",
+            "style": {
+                "useBlockStatements": {
+                    "level": "error",
+                    "fix": "safe"
+                }
+            }
+        }
+    },
+    "assist": {
+        "actions": {
+            "source": {
+                "organizeImports": "on"
+            }
+        }
+    },
+    "plugins": ["./no-else.grit"]
 }

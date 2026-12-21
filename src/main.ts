@@ -19,19 +19,27 @@ const controls = setupControls(
     () => session,
     moving,
     (choice) => {
-        if (session && !motion) change(play(session, choice), choice.move)
+        if (session && !motion) {
+            change(play(session, choice), choice.move)
+        }
     },
     refreshFocus,
 )
 
 function draw() {
-    if (!session) return
-    if (isPlaying()) return paint()
+    if (!session) {
+        return
+    }
+    if (isPlaying()) {
+        return paint()
+    }
     drawBoard(session.row, motion, { ...focus, offsets, choices: session.choices })
 }
 
 function refreshFocus() {
-    if (!session || isPlaying()) return
+    if (!session || isPlaying()) {
+        return
+    }
     focus = controls.highlight(session.suggested)
     updateHint(session, !!motion, focus.selected)
     draw()
@@ -44,21 +52,27 @@ function refreshActions(state: Session) {
 }
 
 function repeat() {
-    if (!session?.won || motion) return
+    if (!session?.won || motion) {
+        return
+    }
     updateActions(session, false)
     void celebrate(showReplay)
 }
 
 function change(next: Session, move?: Move) {
     cancelAnimationFrame(animation)
-    if (!move) stopFinale()
+    if (!move) {
+        stopFinale()
+    }
     const transition = session && move ? { from: session.row, move } : undefined
     session = next
     motion = transition && { ...transition, t: 0 }
     showPosition(next)
     controls.updatePosition(next)
     refreshActions(next)
-    if (!transition) return
+    if (!transition) {
+        return
+    }
 
     const started = performance.now()
     const frame = (now: number) => {
@@ -71,24 +85,34 @@ function change(next: Session, move?: Move) {
         }
         motion = undefined
         refreshActions(next)
-        if (next.won) void celebrate(showReplay)
+        if (next.won) {
+            void celebrate(showReplay)
+        }
     }
     animation = requestAnimationFrame(frame)
 }
 
 bindActions(
     () => {
-        if (!session || motion) return
+        if (!session || motion) {
+            return
+        }
         session = requestHint(session)
         refreshFocus()
     },
     () => {
-        if (!session || motion) return
+        if (!session || motion) {
+            return
+        }
         const result = undo(session)
-        if (result) change(result.next, result.move)
+        if (result) {
+            change(result.next, result.move)
+        }
     },
     () => {
-        if (session) change(restart(session))
+        if (session) {
+            change(restart(session))
+        }
     },
     repeat,
 )

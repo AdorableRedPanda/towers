@@ -61,7 +61,9 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
         wristBase = wrist.quaternion.clone()
     let adjusted = false
     function restoreArm() {
-        if (!adjusted) return
+        if (!adjusted) {
+            return
+        }
         paw.quaternion.copy(armBase)
         wrist.quaternion.copy(wristBase)
         adjusted = false
@@ -73,7 +75,9 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
         const action = required(actions.get(name), name)
         if (action !== active) {
             action.reset().play()
-            if (active) active.crossFadeTo(action, timing.crossFade, false)
+            if (active) {
+                active.crossFadeTo(action, timing.crossFade, false)
+            }
             active = action
         }
         action.paused = true
@@ -91,11 +95,7 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
     const strike = arrival + timing.strike
     const end = strike + timing.afterStrike
 
-    function frame(time: number, dt: number) {
-        restoreArm()
-        stage.visible = true
-        const i = Math.min(jumps - 1, Math.floor(time / stride))
-        const phase = time - i * stride
+    function positionCat(time: number, dt: number, i: number, phase: number) {
         const center = first + i * pitch
         const top = roofs[i]
         let x = center - 0.24
@@ -120,22 +120,33 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
                 paw.getWorldQuaternion(orientation)
                 axis.set(0, 0, 1).applyQuaternion(orientation.invert())
                 wrist.quaternion.premultiply(orientation.setFromAxisAngle(axis, -reach * 0.96))
-            } else {
-                cat.rotation.y -= 0.77 * smooth(t, timing.attack, timing.turnEnd)
-                pose('sit', t - timing.attack, dt)
+                return { x, y }
             }
-        } else if (phase < timing.walk) {
+            cat.rotation.y -= 0.77 * smooth(t, timing.attack, timing.turnEnd)
+            pose('sit', t - timing.attack, dt)
+            return { x, y }
+        }
+        if (phase < timing.walk) {
             x += (0.48 * phase) / timing.walk
             pose('walk', (phase / timing.walk) * timing.walkClip, dt)
-        } else {
-            const clipTime = ((phase - timing.walk) / timing.jump) * timing.jumpClip
-            // Vuena's clip supplies the vertical leap. Add only the drop
-            // between roofs, timed to the airborne portion of the clip.
-            const flight = T.MathUtils.clamp((clipTime - timing.liftOff) / timing.flight, 0, 1)
-            x += 0.48 + (pitch - 0.48 + (i === jumps - 1 ? 0.168 : 0)) * flight
-            y -= (top - roofs[i + 1]) * flight * flight
-            pose('jump', clipTime, dt)
+            return { x, y }
         }
+        const clipTime = ((phase - timing.walk) / timing.jump) * timing.jumpClip
+        // Vuena's clip supplies the vertical leap. Add only the drop
+        // between roofs, timed to the airborne portion of the clip.
+        const flight = T.MathUtils.clamp((clipTime - timing.liftOff) / timing.flight, 0, 1)
+        x += 0.48 + (pitch - 0.48 + (i === jumps - 1 ? 0.168 : 0)) * flight
+        y -= (top - roofs[i + 1]) * flight * flight
+        pose('jump', clipTime, dt)
+        return { x, y }
+    }
+
+    function frame(time: number, dt: number) {
+        restoreArm()
+        stage.visible = true
+        const i = Math.min(jumps - 1, Math.floor(time / stride))
+        const phase = time - i * stride
+        const { x, y } = positionCat(time, dt, i, phase)
         cat.position.set(x, y + 0.005, 0.326)
         const airborne = time < arrival && phase > timing.shadowOff && phase < timing.shadowOn
         shadow.visible = !airborne
@@ -177,15 +188,21 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
     const sample = new T.LinearInterpolant(blink.times, blink.values, 3)
     let looking = false
     function restoreLook() {
-        if (!looking) return
-        for (const { bone, base } of joints) bone.quaternion.copy(base)
+        if (!looking) {
+            return
+        }
+        for (const { bone, base } of joints) {
+            bone.quaternion.copy(base)
+        }
         lids.position.copy(restLids)
         looking = false
     }
     function idle(time: number, reduced: boolean) {
         restoreLook()
         pose('sit', time % timing.sitLoop, 0)
-        for (const { bone, base } of joints) base.copy(bone.quaternion)
+        for (const { bone, base } of joints) {
+            base.copy(bone.quaternion)
+        }
         restLids.copy(lids.position)
         looking = true
         // Slow down the seated gestures instead of freezing the entire rig.
@@ -206,7 +223,9 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
             turnJoint(paw, 0, 0, 1, wave * (1.25 + 0.26 * Math.sin(t * 13)))
         }
         const blinkTime = time % timing.blinkCycle
-        if (blinkTime < timing.blinkClip) lids.position.fromArray(sample.evaluate(blinkTime))
+        if (blinkTime < timing.blinkClip) {
+            lids.position.fromArray(sample.evaluate(blinkTime))
+        }
     }
     function reset() {
         restoreLook()
