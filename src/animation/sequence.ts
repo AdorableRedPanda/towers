@@ -11,14 +11,14 @@ export const actions = {
     jump_playful: jump('Игривый', 0.33, 1.04, 0.15, 0.72),
     look: { kind: 'gesture', label: 'Осмотреться', duration: 2.4 },
     meow: { kind: 'gesture', label: 'Мяукнуть', duration: 1.6 },
-    groom: { kind: 'gesture', label: 'Умыться', duration: 2.85 },
+    groom: { kind: 'gesture', label: 'Умыться', duration: 3.8 },
     chase_tail: { kind: 'gesture', label: 'Поймать хвост', duration: 4.4 },
     wave: { kind: 'gesture', label: 'Помахать', duration: 2.15 },
     yarn: { kind: 'prop', label: 'Катнуть клубок', duration: 2.5 },
     pot: { kind: 'prop', label: 'Сбить цветок', duration: timing.strike + timing.afterStrike },
     sit: { kind: 'rest', label: 'Присесть', duration: 1.8 },
-    sleep: { kind: 'rest', label: 'Уснуть', duration: 3 },
-    curl: { kind: 'rest', label: 'Покружиться и уснуть', duration: 4.2 },
+    sleep: { kind: 'rest', label: 'Уснуть', duration: timing.sleepDuration },
+    curl: { kind: 'rest', label: 'Покружиться и уснуть', duration: timing.sleepSpin + timing.sleepDuration },
 } as const
 export type Action = keyof typeof actions
 export type Script = readonly Action[]

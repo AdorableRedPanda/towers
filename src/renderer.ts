@@ -37,6 +37,13 @@ const blocks = towers(goal).map((_, i, all) => ({
     body: box(0xffffff),
     seams: Array.from({ length: heights.max }, () => box(0x929ca8)),
 }))
+// Index by solved position so props follow the same tower through every crossing.
+export const roofAnchors = blocks.map(({ x }) => {
+    const anchor = new T.Group()
+    anchor.position.x = x
+    scene.add(anchor)
+    return anchor
+})
 const base = box(0xadb6c1)
 base.scale.set(8.65, 0.14, 1.62)
 base.position.y = -0.29
@@ -104,6 +111,8 @@ export function drawBoard(
             }
         }
         const top = height * unit
+        const home = fixed ? i : goal.findIndex(({ id }) => id === tower.id) + 1
+        roofAnchors[home].position.set(x, top, z)
         const active = pair >= 0 && (i === pair + 1 || i === pair + 2)
         body.material.color.set(fixed ? 0x657183 : colors[tower.id])
         body.material.emissive.set(active ? 0x454545 : 0)

@@ -6,12 +6,12 @@ import { layout, timing } from './config'
 import { goal, towers } from './game'
 import { required } from './required'
 
-export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
+export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera, anchors: readonly T.Group[]) {
     const gltf = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}vuena/animal_cat.glb`)
     const cat = gltf.scene
     required(cat.getObjectByName('cat_LOD1'), 'cat_LOD1').visible = false
     cat.scale.setScalar(1.48)
-    const props = createProps()
+    const props = createProps(anchors)
     const shadow = new T.Mesh(
         new T.CircleGeometry(1, 32),
         new T.MeshBasicMaterial({
@@ -23,7 +23,7 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
     shadow.rotation.x = -Math.PI / 2
     shadow.scale.set(0.29, 0.13, 1)
     const stage = new T.Group()
-    stage.add(cat, props.group, shadow)
+    stage.add(cat, shadow)
     stage.visible = false
     scene.add(stage)
     const home = camera.position.clone()
@@ -41,7 +41,7 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
             if (active) {
                 active.crossFadeTo(
                     action,
-                    Math.min(timing.crossFade * (name === 'sleep' || name === 'sit' ? 3 : 1), 0.28),
+                    name === 'sleep' ? timing.sleepFade : timing.crossFade * (name === 'sit' ? 3 : 1),
                     false,
                 )
             }
@@ -140,6 +140,65 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
         turnJoint(paw, rightX, 0, rightZ, -1.35 * grab)
     }
 
+    function groom(t: number, u: number, dt: number) {
+        const reach = smooth(u, 0.04, 0.22) * (1 - smooth(u, 0.83, 1))
+        const phase = (3 * T.MathUtils.clamp((u - 0.22) / 0.61, 0, 1)) % 1
+        const stroke = smooth(phase, 0, 0.65) - smooth(phase, 0.65, 1)
+        cat.rotation.y += 0.32 * reach
+        pose('sit', t % timing.sitLoop, dt)
+        const x = Math.cos(cat.rotation.y)
+        const z = -Math.sin(cat.rotation.y)
+        turnJoint(paw, x, 0, z, -1.84 * reach)
+        turnJoint(wrist, x, 0, z, -0.24 * reach)
+        turnJoint(neck, x, 0, z, (0.32 - 0.28 * stroke) * reach)
+        turnJoint(head, x, 0, z, (0.51 - 0.39 * stroke) * reach)
+        turnJoint(head, 0, 1, 0, -0.32 * reach)
+    }
+
+    const body = required(cat.getObjectByName('cat_LOD0'), 'cat_LOD0') as T.SkinnedMesh
+    const vertex = new T.Vector3()
+    // Tail segments point along local Y. Bend them around the body towards the paws.
+    const direction = new T.Vector3()
+    const bend = new T.Quaternion()
+    function bendTail(bone: T.Object3D, x: number, y: number, z: number, weight: number) {
+        bone.getWorldQuaternion(orientation)
+        axis.set(0, 1, 0).applyQuaternion(orientation)
+        bend.setFromUnitVectors(axis, direction.set(x, y, z).normalize()).multiply(orientation)
+        required(bone.parent, bone.name).getWorldQuaternion(orientation)
+        bone.quaternion.slerp(bend.premultiply(orientation.invert()), weight)
+    }
+    function settle(t: number, dt: number) {
+        const sit = 0.48
+        if (t < sit) {
+            pose('sit', t, dt)
+            return
+        }
+        pose('sleep', t - sit, dt)
+        const lower = smooth(t, sit, sit + timing.sleepFade)
+        const roll = smooth(t, 1.05, 2.65)
+        const curl = smooth(t, 1.65, 3.45)
+        cat.rotation.y += 0.48 * lower
+        cat.position.z -= 0.29 * lower
+        cat.position.x += 0.09 * lower
+        const x = Math.cos(cat.rotation.y)
+        const z = -Math.sin(cat.rotation.y)
+        turnJoint(hips, -z, 0, x, -1.08 * roll)
+        turnJoint(spine, 0, 1, 0, -0.74 * curl)
+        turnJoint(spine, 0, 0, 1, -0.29 * curl)
+        turnJoint(head, x, 0, z, -0.76 * lower)
+        turnJoint(head, 0, 1, 0, -0.48 * curl)
+        bendTail(tail, -0.3, -0.46, 1, roll)
+        bendTail(tip, 1, -0.08, 0.14, curl)
+        // Keep the lowest point of the posed mesh on the roof during the roll.
+        cat.updateMatrixWorld(true)
+        let bottom = Infinity
+        for (let i = 0; i < body.geometry.attributes.position.count; i++) {
+            body.getVertexPosition(i, vertex).applyMatrix4(body.matrixWorld)
+            bottom = Math.min(bottom, vertex.y)
+        }
+        cat.position.y += (cat.position.y - bottom) * lower
+    }
+
     function gesture(cue: Cue, t: number, dt: number) {
         const u = t / cue.action.duration
         const envelope = smooth(u, 0, 0.21) * (1 - smooth(u, 0.78, 1))
@@ -162,27 +221,21 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
                 turnJoint(wrist, 0, 0, 1, -0.42 * envelope)
                 turnJoint(head, 0, 0, 1, 0.24 * envelope)
                 return
-            case 'groom': {
-                const lick = Math.cos(t * 10)
-                pose('sit', t % timing.sitLoop, dt)
-                turnJoint(head, 0, 1, 0, -0.37 * envelope)
-                turnJoint(head, 0, 0, 1, (-0.48 + 0.12 * lick) * envelope)
-                turnJoint(paw, 0, 0, 1, (1.62 - 0.17 * lick) * envelope)
-                turnJoint(wrist, 0, 0, 1, 1.05 * envelope)
+            case 'groom':
+                groom(t, u, dt)
                 return
-            }
             case 'curl': {
-                const spin = 1.6
+                const spin = timing.sleepSpin
                 if (t < spin) {
                     cat.rotation.y += Math.PI * 2 * smooth(t, 0, spin)
                     pose('walk', t % timing.walkClip, dt)
                     return
                 }
-                pose('sleep', t - spin, dt)
+                settle(t - spin, dt)
                 return
             }
             case 'sleep':
-                pose('sleep', t, dt)
+                settle(t, dt)
                 return
             case 'pot':
             case 'yarn': {
@@ -241,7 +294,12 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
     const tip = required(cat.getObjectByName('Tail_2'), 'Tail_2')
     const spine = required(cat.getObjectByName('Spine'), 'Spine')
     const runDuration = required(actions.get('run'), 'run').getClip().duration
-    const joints = [head, tail, tip, paw, wrist, spine].map((bone) => ({ bone, base: bone.quaternion.clone() }))
+    const hips = required(cat.getObjectByName('Hips'), 'Hips')
+    const neck = required(cat.getObjectByName('Neck'), 'Neck')
+    const joints = [hips, neck, head, tail, tip, paw, wrist, spine].map((bone) => ({
+        bone,
+        base: bone.quaternion.clone(),
+    }))
     function turnJoint(bone: T.Object3D, x: number, y: number, z: number, angle: number) {
         required(bone.parent, bone.name).getWorldQuaternion(orientation)
         axis.set(x, y, z).applyQuaternion(orientation.invert())
@@ -299,7 +357,7 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
         shadow.material.opacity = 0.21
         shadow.position.set(center(0), roofs[0] + 0.008, z)
         pose('sit', 1.5, 0)
-        props.reset(plan, first, roofs)
+        props.frame(plan, 0)
     }
     return { frame, reset, idle }
 }

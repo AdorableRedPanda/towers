@@ -1,7 +1,7 @@
 import { type Script, sequence } from './animation/sequence'
 import { timing } from './config'
 import { loadFinale } from './finale'
-import { camera, clearOverlay, paint, scene } from './renderer'
+import { camera, clearOverlay, paint, roofAnchors, scene } from './renderer'
 
 let plan = sequence([])
 let paused = false
@@ -13,7 +13,7 @@ export function togglePause() {
 let finale: Awaited<ReturnType<typeof loadFinale>> | undefined
 let loading: ReturnType<typeof loadFinale> | undefined
 function getFinale() {
-    loading ??= loadFinale(scene, camera)
+    loading ??= loadFinale(scene, camera, roofAnchors)
         .then((clip) => {
             finale = clip
             clip.reset(plan)

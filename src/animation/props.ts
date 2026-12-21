@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { layout, timing } from '../config'
+import { timing } from '../config'
 import type { Sequence } from './sequence'
 
 function flowerpot() {
@@ -44,41 +44,33 @@ function yarnBall() {
     return ball
 }
 
-export function createProps() {
+export function createProps(anchors: readonly T.Group[]) {
     const group = new T.Group()
     const pot = flowerpot()
     const ball = yarnBall()
     group.add(pot, ball)
-    let origin = 0
-    let roofs: readonly number[] = []
     function frame(plan: Sequence, time: number) {
         pot.visible = ball.visible = false
         const cue = plan.cues.find((c) => c.action.kind === 'prop' && c.end > time)
         if (!cue) {
             return
         }
-        // Only the fixed end platform can carry a prop before the puzzle is solved.
-        if (time < 0 && cue.step !== roofs.length - 1) {
-            return
+        const anchor = anchors[cue.step]
+        if (group.parent !== anchor) {
+            anchor.add(group)
         }
-        const x = origin + cue.step * layout.towerSpacing + 0.415
-        const y = roofs[cue.step]
+        const x = 0.415
         const hit = Math.max(0, time - cue.start - timing.strike)
         const fall = Math.max(0, hit - timing.potSlide)
         if (cue.id === 'pot') {
             pot.visible = fall < timing.potFall
-            pot.position.set(x + hit * 1.6, y + 0.006 - 4.9 * fall * fall, 0.27 + hit * 0.28)
+            pot.position.set(x + hit * 1.6, 0.006 - 4.9 * fall * fall, 0.27 + hit * 0.28)
             pot.rotation.z = -0.35 * T.MathUtils.smoothstep(hit, 0, timing.potSlide) - fall * 5
             return
         }
         ball.visible = fall < timing.potFall
-        ball.position.set(x + hit * 0.68, y + 0.15 + hit * 1.5 - 4.9 * fall * fall, 0.27 + hit * 1.85)
+        ball.position.set(x + hit * 0.68, 0.15 + hit * 1.5 - 4.9 * fall * fall, 0.27 + hit * 1.85)
         ball.rotation.x = hit * 12
     }
-    function reset(plan: Sequence, first: number, heights: readonly number[]) {
-        origin = first
-        roofs = heights
-        frame(plan, -1)
-    }
-    return { group, frame, reset }
+    return { frame }
 }
