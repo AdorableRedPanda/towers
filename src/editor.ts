@@ -6,7 +6,7 @@ export function loadLevel(){
     catch{return defaultLevel}
 }
 
-export function setupEditor(colors:Record<string,number>, current:()=>Level, play:(level:Level)=>void){
+export function setupEditor(colors:Record<string,number>, play:(level:Level)=>void){
     const dialog=document.querySelector<HTMLDialogElement>('#editor')!
     const word=document.querySelector<HTMLTextAreaElement>('#word')!
     const preview=document.querySelector<HTMLElement>('#preview')!
@@ -35,8 +35,8 @@ export function setupEditor(colors:Record<string,number>, current:()=>Level, pla
         status.classList.toggle('error',!draft)
         start.disabled=!draft
     }
-    document.querySelector<HTMLButtonElement>('#open')!.onclick=()=>{
-        word.value=current().input
+    document.querySelector<HTMLButtonElement>('#custom')!.onclick=()=>{
+        word.value=loadLevel().input
         update()
         dialog.showModal()
         word.select()

@@ -1,8 +1,9 @@
 import {loadFinale} from './finale'
 import {append, trivial, representative, formatWord} from './braid'
-import {loadLevel, setupEditor} from './editor'
+import {setupEditor} from './editor'
+import {levels} from './levels'
 import * as T from 'three'
-import {apply, goal, solved, suggest, inverse, options, towers, type Tower, type Move} from './game'
+import {createLevel, type Level, apply, goal, solved, suggest, inverse, options, towers, type Tower, type Move} from './game'
 
 const renderer = new T.WebGLRenderer({canvas: document.querySelector('#scene')!, antialias:true})
 renderer.setClearColor(0xe5e8ec)
@@ -34,13 +35,18 @@ const canvas=document.querySelector<HTMLCanvasElement>('#input')!
 const ctx=canvas.getContext('2d')!
 const hint=document.querySelector('#hint')!
 const undo=document.querySelector<HTMLButtonElement>('#undo')!
-let level=loadLevel()
+const menu=document.querySelector<HTMLElement>('#menu')!
+const game=document.querySelector('main')!
+const actions=document.querySelector<HTMLElement>('#actions')!
+const finish=document.querySelector<HTMLElement>('#finish')!
+const nextButton=document.querySelector<HTMLButtonElement>('#next')!
+const builtIn=levels.map(({name,word,goal})=>({name,goal,level:createLevel(word)}))
+let levelIndex=0
+let level=builtIn[0].level
 let row=[...level.initial]
 let braid=level.braid
 function showWord(){
     document.querySelector('#current')!.textContent=formatWord(representative(braid))
-    const raw=[...level.scramble,...moves].map(m=>(m.index+1)*m.direction)
-    document.querySelector('#raw')!.textContent=raw.join(' ')
 }
 const moves:Move[]=[]
 let choices=trivial(braid)?[]:options(row)
@@ -57,11 +63,17 @@ function point(x:number,y:number,z=.56){
 const colors:Record<string,number>={A:0xf1ae86,B:0x87c2ee,C:0xb7a2eb,D:0x8bd2b0,E:0xf0cf74}
 const helpButton=document.querySelector<HTMLButtonElement>('#suggest')!
 let suggested:Choice|undefined
-for(const tower of goal){
-    const chip=document.createElement('span')
-    chip.style.backgroundColor='#'+colors[tower.id].toString(16)
-    chip.textContent=tower.id+' '+tower.height
-    document.querySelector('#goal')!.append(chip)
+const goalLabel=document.querySelector<HTMLElement>('#goal')!
+function showGoal(target:Tower[]|null){
+    goalLabel.hidden=target===null
+    goalLabel.textContent='Цель'
+    if(!target)return
+    for(const tower of target){
+        const chip=document.createElement('span')
+        chip.style.backgroundColor='#'+colors[tower.id].toString(16)
+        chip.textContent=tower.id+' '+tower.height
+        goalLabel.append(chip)
+    }
 }
 let hovered=-1
 const strip=document.querySelector<HTMLElement>('#pairs')!
@@ -200,6 +212,8 @@ async function celebrate(){
     stopFinale()
     const id=generation
     playing=true
+    actions.hidden=true
+    finish.hidden=false
     ctx.clearRect(0,0,1000,600)
     try{
         const clip=await getFinale()
@@ -216,6 +230,7 @@ async function celebrate(){
         }
         tick(previous)
     }catch(error){
+        if(id!==generation)return
         console.error(error)
         stopFinale()
         render()
@@ -226,6 +241,7 @@ async function celebrate(){
 replay.onclick=celebrate
 
 function render(){
+    if(game.hidden)return
     if(playing){renderer.render(scene,camera);return}
     const pair=hovered>=0?hovered:suggested?.move.index??-1
     const display=motion?.from??row
@@ -334,7 +350,9 @@ function render(){
 }
 
 function change(next:Tower[],move?:Move){
-    if(playing)stopFinale()
+    if(playing || !finish.hidden)stopFinale()
+    actions.hidden=false
+    finish.hidden=true
     cancelAnimationFrame(animation)
     motion=move?{from:row,move,t:0}:undefined
     suggested=undefined
@@ -369,12 +387,56 @@ undo.onclick=()=>{
     const move=moves.pop()
     if(move)change(apply(row,inverse(move)),inverse(move))
 }
-document.querySelector<HTMLButtonElement>('#reset')!.onclick=()=>{
+function restart(){
     moves.length=0
     change([...level.initial])
 }
-showWord()
+function startLevel(next:Level,index=-1){
+    level=next
+    levelIndex=index
+    menu.hidden=true
+    game.hidden=false
+    document.querySelector('#title')!.textContent=builtIn[index]?.name??'Свой уровень'
+    showGoal(builtIn[index]?.goal??null)
+    nextButton.textContent=index>=0 && index+1<builtIn.length?'Дальше →':'В меню →'
+    restart()
+}
+function showMenu(){
+    stopFinale()
+    cancelAnimationFrame(animation)
+    motion=press=undefined
+    game.hidden=true
+    menu.hidden=false
+}
+const list=document.querySelector('#levels')!
+builtIn.forEach(({name,level},index)=>{
+    const button=document.createElement('button')
+    const number=document.createElement('small')
+    number.textContent=String(index+1).padStart(2,'0')
+    const preview=document.createElement('span')
+    preview.className='skyline'
+    preview.setAttribute('aria-hidden','true')
+    for(const {id,height} of level.initial){
+        const tower=document.createElement('i')
+        tower.style.height=(8+height*11)+'%'
+        tower.style.backgroundColor='#'+colors[id].toString(16)
+        preview.append(tower)
+    }
+    button.append(preview,number,name)
+    button.onclick=()=>startLevel(level,index)
+    list.append(button)
+})
+document.querySelector<HTMLButtonElement>('#back')!.onclick=showMenu
+document.querySelector<HTMLButtonElement>('#reset')!.onclick=restart
+document.querySelector<HTMLButtonElement>('#again')!.onclick=restart
+nextButton.onclick=()=>{
+    const next=builtIn[levelIndex+1]
+    if(levelIndex>=0 && next)startLevel(next.level,levelIndex+1)
+    else showMenu()
+}
+
 new ResizeObserver(()=>{
+    if(game.hidden)return
     scale=canvas.getBoundingClientRect().width/1000
     strip.style.setProperty("--pairs-width", (466.8*scale)+"px")
     const density=scale*devicePixelRatio
@@ -385,17 +447,13 @@ new ResizeObserver(()=>{
     render()
 }).observe(canvas)
 
-setupEditor(colors,()=>level,next=>{
-    level=next
-    moves.length=0
-    change([...level.initial])
-})
+setupEditor(colors,next=>startLevel(next))
 
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 let lastIdle=0
 function idleTick(now:number){
     requestAnimationFrame(idleTick)
-    if(!finale || playing || document.hidden || now-lastIdle<1000/30)return
+    if(!finale || playing || game.hidden || document.hidden || now-lastIdle<1000/30)return
     lastIdle=now
     finale.idle(now/1000,reducedMotion.matches)
     if(!motion)renderer.render(scene,camera)
