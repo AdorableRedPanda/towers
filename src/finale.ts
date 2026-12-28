@@ -259,19 +259,20 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
                 swatYarn(t, dt)
                 return
             case 'pot': {
-                const hit = t < timing.attack
-                cat.rotation.y += 0.56 * smooth(t, 0, 0.22) * (1 - smooth(t, timing.attack, timing.turnEnd))
-                pose(hit ? 'attack' : 'sit', hit ? t : t - timing.attack, dt)
+                const hit = t < timing.reachEnd
+                cat.rotation.y += 0.56 * smooth(t, 0, 0.22) * (1 - smooth(t, timing.retract, timing.reachEnd))
+                pose(hit ? 'attack' : 'idle', hit ? t : t - timing.reachEnd, dt)
                 const reach =
                     smooth(t, timing.reachStart, timing.strike) * (1 - smooth(t, timing.retract, timing.reachEnd))
                 cat.position.x += reach * 0.08
                 turnJoint(paw, 0, 0, 1, reach * 2.15)
                 turnJoint(wrist, 0, 0, 1, -reach * 0.96)
-                turnJoint(head, 0, 0, 1, -0.53 * smooth(t, 0.72, 1.15) * (1 - smooth(t, 1.65, 2.36)))
+                turnJoint(head, 0, 0, 1, -0.32 * reach)
                 return
             }
-            default:
+            case 'sit':
                 pose('sit', t % timing.sitLoop, dt)
+                return
         }
     }
 

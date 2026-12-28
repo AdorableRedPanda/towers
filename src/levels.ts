@@ -4,15 +4,15 @@ import { defaultWord } from './game'
 export const levels = [
     {
         name: 'Первый шаг',
-        towerCount: 5,
+        towerCount: 3,
         word: '-1',
         showGoal: true,
         props: { end: 'pot' },
-        finale: ['jump_normal', 'jump_normal', 'jump_normal', 'jump_playful', 'jump_normal', 'jump_normal', 'pot'],
+        finale: ['jump_normal', 'jump_normal', 'jump_playful', 'jump_normal', 'pot', 'sit'],
     },
     {
         name: 'Две пары',
-        towerCount: 5,
+        towerCount: 4,
         word: '-1 -3',
         showGoal: false,
         props: { C: 'pot' },
@@ -20,7 +20,7 @@ export const levels = [
     },
     {
         name: 'Двойной виток',
-        towerCount: 5,
+        towerCount: 4,
         word: '-2 -2 1',
         showGoal: false,
         props: { end: 'pot' },
@@ -32,7 +32,7 @@ export const levels = [
         word: '1 -3 2 -4',
         showGoal: false,
         props: { B: 'pot', C: 'pot', D: 'pot' },
-        finale: ['jump_normal', 'jump_careful', 'pot', 'look', 'jump_playful', 'pot', 'meow', 'sleep'],
+        finale: ['jump_normal', 'jump_careful', 'pot', 'meow', 'jump_playful', 'pot', 'sleep'],
     },
     {
         name: 'С края на край',

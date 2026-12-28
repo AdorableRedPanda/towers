@@ -15,7 +15,7 @@ export const actions = {
     chase_tail: { kind: 'gesture', label: 'Поймать хвост', duration: 4.4 },
     wave: { kind: 'gesture', label: 'Помахать', duration: 2.15 },
     yarn: { kind: 'prop', label: 'Смахнуть клубок', duration: 1.58 },
-    pot: { kind: 'prop', label: 'Сбить цветок', duration: timing.strike + timing.afterStrike },
+    pot: { kind: 'prop', label: 'Сбить цветок', duration: timing.reachEnd },
     sit: { kind: 'rest', label: 'Присесть', duration: 1.8 },
     sleep: { kind: 'rest', label: 'Уснуть', duration: timing.sleepDuration },
     curl: { kind: 'rest', label: 'Покружиться и уснуть', duration: timing.sleepSpin + timing.sleepDuration },
@@ -41,6 +41,11 @@ export function sequence(script: Script, towerCount: number) {
     })
     if (steps >= platforms.length) {
         throw new RangeError('Маршрут выходит за край лестницы.')
+    }
+    // The pot falls independently. Only a final strike needs extra playback time.
+    const last = cues.at(-1)
+    if (last?.id === 'pot') {
+        duration = Math.max(duration, last.start + timing.strike + timing.potSlide + timing.potFall)
     }
     return { platforms, cues, duration, steps }
 }
