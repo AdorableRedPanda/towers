@@ -4,7 +4,12 @@ import { colors, heights, layout } from './config'
 import { type Choice, goalFor, type Row, towerCounts, towers } from './game'
 import { element, required } from './required'
 
-type TowerLabel = { x: number; y: number; text: string; z: number }
+interface TowerLabel {
+    x: number
+    y: number
+    text: string
+    z: number
+}
 
 export type BoardView = Readonly<{
     active: number

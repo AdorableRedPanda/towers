@@ -48,7 +48,11 @@ export function createProps(anchors: readonly T.Group[]) {
     const velocity = new T.Vector3(-0.68, 0, 1.42)
     const rollAxis = new T.Vector3(0, 1, 0).cross(velocity).normalize()
     const templates = { pot: flowerpot(), yarn: yarnBall() }
-    type PlacedProp = { model: T.Group; type: keyof typeof templates; strike: number }
+    interface PlacedProp {
+        model: T.Group
+        type: keyof typeof templates
+        strike: number
+    }
     const placed: PlacedProp[] = []
 
     function place(props: Props, plan: Sequence) {

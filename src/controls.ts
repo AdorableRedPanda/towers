@@ -3,7 +3,13 @@ import type { Choice } from './game'
 import { element } from './required'
 import type { Session } from './session'
 
-type PointerPress = { id: number; dragged: boolean; x: number; y: number; choice: Choice }
+interface PointerPress {
+    id: number
+    dragged: boolean
+    x: number
+    y: number
+    choice: Choice
+}
 
 export function setupControls(
     current: () => Session | undefined,

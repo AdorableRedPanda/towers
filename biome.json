@@ -30,6 +30,12 @@
         "rules": {
             "preset": "recommended",
             "style": {
+                "useConsistentTypeDefinitions": {
+                    "level": "error",
+                    "options": {
+                        "style": "interface"
+                    }
+                },
                 "useBlockStatements": {
                     "level": "error",
                     "fix": "safe"
