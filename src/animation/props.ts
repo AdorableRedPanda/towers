@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { timing } from '../config'
-import { type Props, platforms, type Sequence } from './sequence'
+import type { Props, Sequence } from './sequence'
 
 function flowerpot() {
     const pot = new T.Group()
@@ -55,7 +55,7 @@ export function createProps(anchors: readonly T.Group[]) {
             model.removeFromParent()
         }
         placed.length = 0
-        platforms.forEach((platform, step) => {
+        plan.platforms.forEach((platform, step) => {
             const type = props[platform]
             if (!type) {
                 return

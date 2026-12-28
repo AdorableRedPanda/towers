@@ -1,5 +1,5 @@
 import { gesturePx } from './config'
-import { type Choice, goal } from './game'
+import type { Choice } from './game'
 import { element } from './required'
 import type { Session } from './session'
 
@@ -13,7 +13,8 @@ export function setupControls(
     let press: { id: number; dragged: boolean; x: number; y: number; choice: Choice } | undefined
     let hovered = -1
     const strip = element<HTMLElement>('#pairs')
-    const groups = goal.slice(1).map((_, index) => {
+    let groups: ReturnType<typeof createGroup>[] = []
+    function createGroup(index: number) {
         const group = document.createElement('div')
         group.className = 'pair'
         group.setAttribute('role', 'group')
@@ -93,7 +94,7 @@ export function setupControls(
         })
         strip.append(group)
         return { group, label, actions }
-    })
+    }
 
     function gesture(e: PointerEvent) {
         if (!press) {
@@ -139,6 +140,11 @@ export function setupControls(
 
     function updatePosition({ row, choices }: Session) {
         reset()
+        if (groups.length !== row.length - 1) {
+            strip.replaceChildren()
+            groups = Array.from({ length: row.length - 1 }, (_, index) => createGroup(index))
+            strip.style.setProperty('--pairs', String(groups.length))
+        }
         groups.forEach(({ group, label, actions }, i) => {
             const a = row[i],
                 b = row[i + 1]

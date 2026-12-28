@@ -6,9 +6,15 @@ export type Row = readonly Tower[]
 export type Choice = Readonly<{ move: Move; next: Row }>
 const outOfBounds = ({ height }: Tower) => height < heights.min || height > heights.max
 
-export const towerIds = ['A', 'B', 'C', 'D', 'E'] as const
-export const goal: Row = [5, 4, 3, 2, 1].map((height, i) => ({ id: towerIds[i], height, crossings: 0 }))
-export const towers = (row: Row) => [6, ...row.map((t) => t.height), 0]
+export const towerIds = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] as const
+export const towerCounts = { min: 2, max: Math.min(heights.max, towerIds.length), default: 5 }
+export function goalFor(towerCount: number): Row {
+    if (!Number.isInteger(towerCount) || towerCount < towerCounts.min || towerCount > towerCounts.max) {
+        throw new RangeError(`Количество башен — целое число от ${towerCounts.min} до ${towerCounts.max}.`)
+    }
+    return towerIds.slice(0, towerCount).map((id, i) => ({ id, height: towerCount - i, crossings: 0 }))
+}
+export const towers = (row: Row) => [row.length + 1, ...row.map((t) => t.height), 0]
 export function apply(row: Row, { index, direction }: Move): Row {
     const next = [...row]
     // Both strands participate in the same signed crossing.
@@ -42,11 +48,12 @@ function same(a: Row, b: Row) {
         a.every((t, i) => t.id === b[i].id && t.height === b[i].height && t.crossings === b[i].crossings)
     )
 }
-export const matchesGoal = (row: Row) => same(row, goal)
+export const matchesGoal = (row: Row) => same(row, goalFor(row.length))
 
 export const defaultWord = '-2 -2 -1 -4 -4 -3 -2'
 
 export type Level = Readonly<{
+    towerCount: number
     input: string
     initial: Row
     scramble: readonly Move[]
@@ -55,7 +62,8 @@ export type Level = Readonly<{
     solution: readonly Move[]
 }>
 
-export function createLevel(input: string): Level {
+export function createLevel(input: string, towerCount = towerCounts.default): Level {
+    const goal = goalFor(towerCount)
     const scramble = parseWord(input, goal.length, maxWordLength)
     let initial = goal
     let braid = identity(goal.length)
@@ -90,6 +98,6 @@ export function createLevel(input: string): Level {
     if (trivial(braid)) {
         throw Error('Слово равно e. Коса уже распутана.')
     }
-    return { input, initial, scramble, braid, steps, solution: [...scramble].reverse().map(inverse) }
+    return { towerCount, input, initial, scramble, braid, steps, solution: [...scramble].reverse().map(inverse) }
 }
 export const defaultLevel = createLevel(defaultWord)

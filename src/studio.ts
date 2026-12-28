@@ -1,5 +1,5 @@
-import { type Action, actions, maxJumps, type Props, platforms, type Script, sequence } from './animation/sequence'
-import { goal } from './game'
+import { type Action, actions, type Props, type Script, sequence } from './animation/sequence'
+import { goalFor } from './game'
 import { levels } from './levels'
 import { celebrate, isPlaying, setupIdle, stopFinale, togglePause } from './playback'
 import { clearOverlay, drawBoard, observeBoard, paint } from './renderer'
@@ -16,14 +16,15 @@ function button(text: string, click: () => void, title = text) {
 }
 
 // Standalone previews have no level to supply the scenery.
-function previewScene(finale: Script, props: Props = {}) {
+function previewScene(towerCount: number, finale: Script, props: Props = {}) {
     const preview = { ...props }
-    for (const { id, step } of sequence(finale).cues) {
+    const { platforms, cues } = sequence(finale, towerCount)
+    for (const { id, step } of cues) {
         if (id === 'pot' || id === 'yarn') {
             preview[platforms[step]] ??= id
         }
     }
-    return { finale, props: preview }
+    return { towerCount, finale, props: preview }
 }
 
 function setupStudio() {
@@ -34,6 +35,7 @@ function setupStudio() {
     const status = element('#sceneStatus')
     const copy = element<HTMLButtonElement>('#copyScene')
     const draft: Action[] = [...levels[1].finale]
+    let towerCount: number = levels[1].towerCount
     let props: Props = levels[1].props
     const jumps: HTMLButtonElement[] = []
     function draw() {
@@ -41,7 +43,7 @@ function setupStudio() {
             paint()
             return
         }
-        drawBoard(goal, undefined, { active: -1, offsets: [], choices: [] })
+        drawBoard(goalFor(towerCount), undefined, { active: -1, offsets: [], choices: [] })
         clearOverlay()
     }
     function highlight(index: number) {
@@ -54,7 +56,7 @@ function setupStudio() {
         }
     }
     function reset() {
-        stopFinale(preset.value ? { finale: draft, props } : previewScene(draft, props))
+        stopFinale(preset.value ? { towerCount, finale: draft, props } : previewScene(towerCount, draft, props))
         highlight(-1)
         status.textContent = ''
         play.textContent = '▶ Смотреть'
@@ -77,7 +79,8 @@ function setupStudio() {
     }
     function render() {
         reset()
-        const { steps, duration } = sequence(draft)
+        const { steps, duration } = sequence(draft, towerCount)
+        const maxJumps = towerCount + 1
         element('#summary').textContent = `${steps}/${maxJumps} прыжков · ${duration.toFixed(1)} с`
         for (const jump of jumps) {
             jump.disabled = steps >= maxJumps
@@ -146,6 +149,7 @@ function setupStudio() {
     preset.value = '1'
     preset.onchange = () => {
         const level = preset.value ? levels[Number(preset.value)] : undefined
+        towerCount = level?.towerCount ?? towerCount
         props = level?.props ?? {}
         const script = level?.finale ?? []
         draft.splice(0, draft.length, ...script)
@@ -159,7 +163,7 @@ function setupStudio() {
     function watch(only?: number) {
         reset()
         if (only !== undefined) {
-            stopFinale(previewScene([draft[only]]))
+            stopFinale(previewScene(towerCount, [draft[only]]))
         }
         pause.disabled = false
         play.textContent = '↻ Заново'

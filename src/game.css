@@ -127,8 +127,8 @@ canvas {
 }
 #pairs {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    width: clamp(min(100%, 384px), var(--pairs-width, 100%), 100%);
+    grid-template-columns: repeat(var(--pairs, 1), minmax(0, 1fr));
+    width: clamp(min(100%, calc(96px * var(--pairs, 1))), var(--pairs-width, 100%), 100%);
     align-self: center;
 }
 .pair {
@@ -203,6 +203,7 @@ main > footer {
         grid-template-columns: 1fr auto;
     }
     #goal {
+        flex-wrap: wrap;
         grid-row: 2;
         grid-column: 1 / -1;
         justify-content: center;
@@ -307,6 +308,19 @@ dialog h2 {
 dialog header {
     margin-bottom: 20px;
 }
+.tower-count {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+#towerCount {
+    width: 5em;
+    font: inherit;
+    padding: 8px;
+    border: 1px solid #a5b3c4;
+    border-radius: 10px;
+}
 dialog p {
     min-height: 0;
     line-height: 1.4;
@@ -328,7 +342,8 @@ textarea {
 #preview {
     display: flex;
     align-items: end;
-    gap: 8px;
+    gap: clamp(2px, 1vw, 8px);
+    overflow-x: auto;
     margin: 12px 0 4px;
     text-align: center;
 }
@@ -363,6 +378,17 @@ dialog footer {
     }
     dialog {
         padding: 14px;
+    }
+    .pair strong {
+        font-size: 11px;
+        letter-spacing: 0;
+        white-space: nowrap;
+    }
+    .pair button {
+        font-size: 19px;
+    }
+    #preview {
+        font-size: 12px;
     }
     #count {
         font-size: 13px;

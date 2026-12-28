@@ -1,14 +1,18 @@
 import type { Scene } from './animation/sequence'
 import { colors } from './config'
 import { setupEditor } from './editor'
-import { createLevel, type Level, type Row } from './game'
+import { createLevel, goalFor, type Level, type Row } from './game'
 import { levels } from './levels'
 import { element } from './required'
 
 const menu = element<HTMLElement>('#menu')
 const game = element('main')
 const nextButton = element<HTMLButtonElement>('#next')
-const builtIn = levels.map(({ name, word, goal }) => ({ name, goal, level: createLevel(word) }))
+const builtIn = levels.map(({ name, word, towerCount, showGoal }) => ({
+    name,
+    goal: showGoal ? goalFor(towerCount) : null,
+    level: createLevel(word, towerCount),
+}))
 const goalLabel = element<HTMLElement>('#goal')
 function showGoal(target: Row | null) {
     goalLabel.hidden = target === null
@@ -24,6 +28,13 @@ function showGoal(target: Row | null) {
     }
 }
 
+function customScene(towerCount: number): Scene {
+    const jumps = Array.from({ length: towerCount + 1 }, (_, i) =>
+        i === Math.floor((towerCount + 1) / 2) ? ('jump_playful' as const) : ('jump_normal' as const),
+    )
+    return { towerCount, props: { end: 'pot' }, finale: [...jumps, 'pot'] }
+}
+
 export function setupMenu(onStart: (level: Level, scene: Scene) => void, onExit: () => void) {
     let levelIndex = -1
     function startLevel(next: Level, index = -1) {
@@ -33,7 +44,7 @@ export function setupMenu(onStart: (level: Level, scene: Scene) => void, onExit:
         element('#title').textContent = builtIn[index]?.name ?? 'Свой уровень'
         showGoal(builtIn[index]?.goal ?? null)
         nextButton.textContent = index >= 0 && index + 1 < builtIn.length ? 'Дальше →' : 'В меню →'
-        onStart(next, levels[index] ?? levels[0])
+        onStart(next, levels[index] ?? customScene(next.towerCount))
     }
     function showMenu() {
         onExit()

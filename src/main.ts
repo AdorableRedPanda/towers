@@ -6,7 +6,7 @@ import { setupControls } from './controls'
 import { bindActions, showPosition, showReplay, updateActions, updateHint } from './hud'
 import { setupMenu } from './menu'
 import { celebrate, isPlaying, setupIdle, stopFinale } from './playback'
-import { drawBoard, type Motion, observeBoard, paint } from './renderer'
+import { controlsWidth, drawBoard, type Motion, observeBoard, paint } from './renderer'
 import { play, requestHint, restart, type Session, start, undo } from './session'
 
 let session: Session | undefined
@@ -70,6 +70,9 @@ function change(next: Session, move?: Move, scene?: Scene) {
     motion = transition && { ...transition, t: 0 }
     showPosition(next)
     controls.updatePosition(next)
+    if (!move) {
+        offsets = controls.resize(controlsWidth())
+    }
     refreshActions(next)
     if (!transition) {
         return

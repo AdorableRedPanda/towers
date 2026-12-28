@@ -49,19 +49,18 @@
                 <h2 id="editor-title">Конструктор уровней</h2>
                 <button type="button" id="close" aria-label="Закрыть">×</button>
             </header>
-            <label for="word">Слово в группе кос B₅</label>
-            <p>
-                Идём от цели слева направо. Число от 1 до 4 выбирает пару соседей. Например, 2 проводит вторую башню
-                перед третьей, −2 — третью перед второй.
-            </p>
-            <textarea id="word" rows="3" spellcheck="false" placeholder="1 -2 3"></textarea>
-            <small>Три записи одного слова<br>1 -2 -2 4 &nbsp; = &nbsp; σ₁σ₂⁻²σ₄ &nbsp; = &nbsp; s1 s2^-2 s4</small>
+            <label class="tower-count"
+                >Количество башен <input id="towerCount" type="number" required step="1" inputmode="numeric"></label
+            >
+            <label for="word">Слово в группе кос <span id="braidGroup"></span></label>
+            <p id="wordHelp"></p>
+            <textarea id="word" rows="3" spellcheck="false" placeholder="1"></textarea>
+            <small>Три записи одного слова<br>1 &nbsp; = &nbsp; σ₁ &nbsp; = &nbsp; s1</small>
             <p id="status" role="status"></p>
             <div id="preview"></div>
             <small id="legend">Внутри — башня и высота, снизу — закрутка.</small>
             <footer>
-                <button type="button" id="example">Исходный уровень</button
-                ><button type="button" id="play">Играть</button>
+                <button type="button" id="example">Пример слова</button><button type="button" id="play">Играть</button>
             </footer>
         </dialog>
         <script type="module" src="/src/main.ts"></script>

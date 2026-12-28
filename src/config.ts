@@ -7,6 +7,9 @@ export const colors: Readonly<Record<string, number>> = {
     C: 0xb7a2eb,
     D: 0x8bd2b0,
     E: 0xf0cf74,
+    F: 0xf597b3,
+    G: 0x73d3d8,
+    H: 0xbad57b,
 }
 
 export const layout = {

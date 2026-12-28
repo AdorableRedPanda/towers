@@ -2,7 +2,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { Cue, Sequence } from './animation/sequence'
 import { layout, timing } from './config'
-import { goal, towers } from './game'
+import type { configureBoard } from './renderer'
 import { required } from './required'
 
 export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
@@ -56,10 +56,9 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
     }
     const smooth = T.MathUtils.smoothstep
     const pitch = layout.towerSpacing
-    const roofs = towers(goal).map((height) => height * layout.heightUnit)
-    const jumps = roofs.length - 1
-    const last = (jumps * pitch) / 2
-    const first = -last
+    let roofs: number[]
+    let first: number
+    let zoom: number
     const center = (step: number) => first + step * pitch - 0.11
     const z = 0.22
     // The parent travels between roofs. The GLB supplies the motion of the legs and spine.
@@ -296,7 +295,7 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
         const follow = plan.cues.length === 1 ? 1 : smooth(time, 0, Math.min(timing.cameraFollow, plan.duration * 0.5))
         const progress = cue.action.kind === 'jump' ? smooth(t, 0, cue.action.duration) : 0
         const height = T.MathUtils.lerp(roofs[cue.step], roofs[cue.step + 1] ?? roofs[cue.step], progress)
-        camera.zoom = 1 + follow * (1.28 + 0.6 * smooth(time, plan.duration - 1.2, plan.duration))
+        camera.zoom = zoom + follow * (2.28 - zoom + 0.6 * smooth(time, plan.duration - 1.2, plan.duration))
         camera.position.copy(home)
         camera.position.x += follow * (first + (cue.step + progress) * pitch + 0.14)
         camera.position.y += follow * (height + 0.4 - 2)
@@ -362,10 +361,13 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
             lids.position.fromArray(sample.evaluate(blinkTime))
         }
     }
-    function reset() {
+    function reset(board: ReturnType<typeof configureBoard>) {
+        roofs = board.roofs
+        first = board.first
+        zoom = board.zoom
         restoreLook()
         camera.position.copy(home)
-        camera.zoom = 1
+        camera.zoom = zoom
         camera.updateProjectionMatrix()
         mixer.stopAllAction()
         active = undefined

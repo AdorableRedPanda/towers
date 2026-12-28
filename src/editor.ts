@@ -1,28 +1,53 @@
 import { colors } from './config'
-import { createLevel, defaultLevel, defaultWord, type Level } from './game'
+import { createLevel, defaultLevel, defaultWord, type Level, towerCounts } from './game'
 import { element } from './required'
 
 const key = 'towers.word.v1'
+const countKey = 'towers.towerCount.v1'
 export function loadLevel() {
     try {
-        return createLevel(localStorage.getItem(key) ?? defaultWord)
+        return createLevel(
+            localStorage.getItem(key) ?? defaultWord,
+            Number(localStorage.getItem(countKey) ?? towerCounts.default),
+        )
     } catch {
         return defaultLevel
     }
 }
 
+function exampleWord(n: number) {
+    if (n === towerCounts.default) {
+        return defaultWord
+    }
+    return Array.from({ length: n - 1 }, (_, i) => i + 1).join(' ')
+}
+
 export function setupEditor(play: (level: Level) => void) {
     const dialog = element<HTMLDialogElement>('#editor')
+    const count = element<HTMLInputElement>('#towerCount')
+    count.min = String(towerCounts.min)
+    count.max = String(towerCounts.max)
+    const group = element('#braidGroup')
+    const help = element('#wordHelp')
     const word = element<HTMLTextAreaElement>('#word')
     const preview = element<HTMLElement>('#preview')
     const status = element<HTMLElement>('#status')
     const start = element<HTMLButtonElement>('#play')
+    const words = new Map<number, string>()
+    const example = element<HTMLButtonElement>('#example')
     let draft: Level | undefined
     function update() {
         draft = undefined
         preview.replaceChildren()
+        const n = count.valueAsNumber
+        example.disabled = !count.validity.valid
+        group.textContent = count.validity.valid ? `B${String.fromCodePoint(0x2080 + n)}` : ''
+        const range = n === 2 ? 'Доступна одна пара.' : `Номер пары — от 1 до ${n - 1}.`
+        help.textContent = count.validity.valid
+            ? `${range} Ход 1 проводит первую башню перед второй, −1 — вторую перед первой.`
+            : ''
         try {
-            draft = createLevel(word.value)
+            draft = createLevel(word.value, n)
             const { initial, scramble } = draft
             status.textContent = `Начальная позиция · ходов в слове — ${scramble.length}`
             for (const { id, height, crossings } of initial) {
@@ -41,14 +66,31 @@ export function setupEditor(play: (level: Level) => void) {
         start.disabled = !draft
     }
     element<HTMLButtonElement>('#custom').onclick = () => {
-        word.value = loadLevel().input
+        const saved = loadLevel()
+        words.clear()
+        words.set(saved.towerCount, saved.input)
+        count.valueAsNumber = saved.towerCount
+        word.value = saved.input
         update()
         dialog.showModal()
         word.select()
     }
-    word.oninput = update
-    element<HTMLButtonElement>('#example').onclick = () => {
-        word.value = defaultWord
+    count.oninput = () => {
+        if (count.validity.valid) {
+            const n = count.valueAsNumber
+            word.value = words.get(n) ?? exampleWord(n)
+        }
+        update()
+    }
+    word.oninput = () => {
+        if (count.validity.valid) {
+            words.set(count.valueAsNumber, word.value)
+        }
+        update()
+    }
+    example.onclick = () => {
+        words.delete(count.valueAsNumber)
+        word.value = exampleWord(count.valueAsNumber)
         update()
         word.focus()
     }
@@ -59,6 +101,7 @@ export function setupEditor(play: (level: Level) => void) {
         }
         try {
             localStorage.setItem(key, draft.input)
+            localStorage.setItem(countKey, String(draft.towerCount))
         } catch {
             /* Storage may be unavailable. */
         }

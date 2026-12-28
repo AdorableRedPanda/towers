@@ -2,10 +2,12 @@ import { createProps } from './animation/props'
 import { type Scene, sequence } from './animation/sequence'
 import { timing } from './config'
 import { loadFinale } from './finale'
-import { camera, clearOverlay, paint, roofAnchors, scene } from './renderer'
+import { towerCounts } from './game'
+import { camera, clearOverlay, configureBoard, paint, roofAnchors, scene } from './renderer'
 
 const props = createProps(roofAnchors)
-let plan = sequence([])
+let board = configureBoard(towerCounts.default)
+let plan = sequence([], towerCounts.default)
 let paused = false
 export function togglePause() {
     paused = !paused
@@ -18,7 +20,7 @@ function getFinale() {
     loading ??= loadFinale(scene, camera)
         .then((clip) => {
             finale = clip
-            clip.reset()
+            clip.reset(board)
             return clip
         })
         .catch((error) => {
@@ -32,7 +34,8 @@ let finaleFrame = 0
 let generation = 0
 export function stopFinale(level?: Scene) {
     if (level) {
-        plan = sequence(level.finale)
+        board = configureBoard(level.towerCount)
+        plan = sequence(level.finale, level.towerCount)
         props.place(level.props, plan)
     }
     paused = false
@@ -40,7 +43,7 @@ export function stopFinale(level?: Scene) {
     cancelAnimationFrame(finaleFrame)
     playing = false
     props.frame(0)
-    finale?.reset()
+    finale?.reset(board)
 }
 export async function celebrate(onDone: (failed: boolean) => void, onCue?: (index: number) => void) {
     stopFinale()

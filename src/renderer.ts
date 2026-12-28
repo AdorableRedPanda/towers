@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type { Move } from './braid'
 import { colors, heights, layout } from './config'
-import { type Choice, goal, type Row, towers } from './game'
+import { type Choice, goalFor, type Row, towerCounts, towers } from './game'
 import { element, required } from './required'
 
 export type BoardView = Readonly<{
@@ -30,12 +30,11 @@ function box(color: number) {
     scene.add(mesh)
     return mesh
 }
-const blocks = towers(goal).map((_, i, all) => ({
-    x: (i - (all.length - 1) / 2) * towerSpacing,
-    fixed: i === 0 || i === all.length - 1,
+const blocks = Array.from({ length: towerCounts.max + 2 }, () => ({
+    x: 0,
     slices: Array.from({ length: layout.maxSlices }, () => box(0xffffff)),
     body: box(0xffffff),
-    seams: Array.from({ length: heights.max }, () => box(0x929ca8)),
+    seams: Array.from({ length: heights.max + 1 }, () => box(0x929ca8)),
 }))
 // Index by solved position so props follow the same tower through every crossing.
 export const roofAnchors = blocks.map(({ x }) => {
@@ -45,7 +44,6 @@ export const roofAnchors = blocks.map(({ x }) => {
     return anchor
 })
 const base = box(0xadb6c1)
-base.scale.set(8.65, 0.14, 1.62)
 base.position.y = -0.29
 const canvas = element<HTMLCanvasElement>('#input')
 const ctx = required(canvas.getContext('2d'), 'Canvas 2D')
@@ -57,7 +55,27 @@ function point(x: number, y: number, z = 0.56) {
 }
 
 // Project once with the resting camera so the finale zoom never affects controls.
-const pairWidth = (goal.length - 1) * (point(towerSpacing, 0)[0] - point(0, 0)[0])
+const projectedSpacing = point(towerSpacing, 0)[0] - point(0, 0)[0]
+let goal: Row = []
+let pairWidth = 0
+export const controlsWidth = () => pairWidth * scale
+
+export function configureBoard(towerCount: number) {
+    goal = goalFor(towerCount)
+    const zoom = Math.min(1, 7 / (towerCount + 2))
+    camera.zoom = zoom
+    camera.updateProjectionMatrix()
+    pairWidth = (towerCount - 1) * projectedSpacing * zoom
+    base.scale.set((towerCount + 2) * towerSpacing + 0.32, 0.14, 1.62)
+    blocks.forEach((block, i) => {
+        block.x = (i - (towerCount + 1) / 2) * towerSpacing
+        block.body.visible = i <= towerCount + 1
+        for (const part of [...block.slices, ...block.seams]) {
+            part.visible = false
+        }
+    })
+    return { roofs: towers(goal).map((h) => h * unit), first: blocks[0].x, zoom }
+}
 
 export function observeBoard(resize: (width: number) => void) {
     new ResizeObserver(() => {
@@ -71,7 +89,7 @@ export function observeBoard(resize: (width: number) => void) {
         canvas.height = Math.round(canvasHeight * density)
         ctx.setTransform(density, 0, 0, density, 0, 0)
         renderer.setSize(canvas.width, canvas.height, false)
-        resize(pairWidth * scale)
+        resize(controlsWidth())
     }).observe(canvas)
 }
 
@@ -94,7 +112,11 @@ export function drawBoard(
     clearOverlay()
     ctx.textAlign = 'center'
     const labels: { x: number; y: number; text: string; z: number }[] = []
-    blocks.forEach(({ x, fixed, body, seams, slices }, i) => {
+    blocks.forEach(({ x, body, seams, slices }, i) => {
+        if (!body.visible) {
+            return
+        }
+        const fixed = i === 0 || i === display.length + 1
         const tower = display[i - 1]
         let height = levels[i],
             z = 0

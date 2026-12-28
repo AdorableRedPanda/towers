@@ -22,11 +22,11 @@ export const actions = {
 } as const
 export type Action = keyof typeof actions
 export type Script = readonly Action[]
-export const platforms = ['start', ...towerIds, 'end'] as const
-export const maxJumps = platforms.length - 1
-export type Props = Readonly<Partial<Record<(typeof platforms)[number], 'pot' | 'yarn'>>>
-export type Scene = Readonly<{ finale: Script; props: Props }>
-export function sequence(script: Script) {
+type Platform = 'start' | (typeof towerIds)[number] | 'end'
+export type Props = Readonly<Partial<Record<Platform, 'pot' | 'yarn'>>>
+export type Scene = Readonly<{ towerCount: number; finale: Script; props: Props }>
+export function sequence(script: Script, towerCount: number) {
+    const platforms: Platform[] = ['start', ...towerIds.slice(0, towerCount), 'end']
     let duration = 0
     let steps = 0
     const cues = script.map((id) => {
@@ -39,10 +39,10 @@ export function sequence(script: Script) {
         duration += action.duration
         return { id, step, start, end: duration, action }
     })
-    if (steps > maxJumps) {
+    if (steps >= platforms.length) {
         throw new RangeError('Маршрут выходит за край лестницы.')
     }
-    return { cues, duration, steps }
+    return { platforms, cues, duration, steps }
 }
 export type Sequence = ReturnType<typeof sequence>
 export type Cue = Sequence['cues'][number]
