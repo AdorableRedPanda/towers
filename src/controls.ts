@@ -3,6 +3,8 @@ import type { Choice } from './game'
 import { element } from './required'
 import type { Session } from './session'
 
+type PointerPress = { id: number; dragged: boolean; x: number; y: number; choice: Choice }
+
 export function setupControls(
     current: () => Session | undefined,
     moving: () => boolean,
@@ -10,7 +12,7 @@ export function setupControls(
     onFocus: () => void,
 ) {
     let selected: Choice | undefined
-    let press: { id: number; dragged: boolean; x: number; y: number; choice: Choice } | undefined
+    let press: PointerPress | undefined
     let hovered = -1
     const strip = element<HTMLElement>('#pairs')
     let groups: ReturnType<typeof createGroup>[] = []

@@ -44,5 +44,5 @@
             }
         }
     },
-    "plugins": ["./no-else.grit"]
+    "plugins": ["./no-else.grit", "./no-anonymous-types.grit"]
 }

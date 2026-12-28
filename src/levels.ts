@@ -1,6 +1,12 @@
 import type { Scene } from './animation/sequence'
 import { defaultWord } from './game'
 
+interface LevelDefinition extends Scene {
+    name: string
+    word: string
+    showGoal: boolean
+}
+
 export const levels = [
     {
         name: 'Первый шаг',
@@ -59,4 +65,4 @@ export const levels = [
         props: { end: 'pot' },
         finale: ['jump_playful', 'jump_normal', 'jump_normal', 'jump_playful', 'jump_normal', 'look', 'wave', 'sleep'],
     },
-] as const satisfies readonly (Scene & { name: string; word: string; showGoal: boolean })[]
+] as const satisfies readonly LevelDefinition[]

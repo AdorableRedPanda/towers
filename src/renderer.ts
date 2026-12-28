@@ -4,6 +4,8 @@ import { colors, heights, layout } from './config'
 import { type Choice, goalFor, type Row, towerCounts, towers } from './game'
 import { element, required } from './required'
 
+type TowerLabel = { x: number; y: number; text: string; z: number }
+
 export type BoardView = Readonly<{
     active: number
     selected?: Choice
@@ -111,7 +113,7 @@ export function drawBoard(
     const levels = towers(display)
     clearOverlay()
     ctx.textAlign = 'center'
-    const labels: { x: number; y: number; text: string; z: number }[] = []
+    const labels: TowerLabel[] = []
     blocks.forEach(({ x, body, seams, slices }, i) => {
         if (!body.visible) {
             return

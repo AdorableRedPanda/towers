@@ -1,0 +1,9 @@
+TsObjectType() as $type where {
+    $type <: not within TsTypeAliasDeclaration(ty=$type),
+    $type <: not within TsTypeAliasDeclaration(ty=`Readonly<$type>`),
+    register_diagnostic(
+        span = $type,
+        message = "Вынесите объектный тип в именованный type или interface.",
+        severity = "error"
+    )
+}
