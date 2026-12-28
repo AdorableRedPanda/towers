@@ -73,4 +73,21 @@ export const levels = [
         props: { A: 'pot', C: 'yarn', E: 'pot' },
         finale: ['jump_normal', 'jump_careful', 'jump_playful', 'yarn', 'chase_tail'],
     },
+    {
+        name: 'Зеркало',
+        towerCount: 6,
+        word: '1 2 1 2 2 -5 -4 -5 -4 -4',
+        showGoal: false,
+        props: { B: 'yarn', E: 'yarn' },
+        finale: [
+            'jump_normal',
+            'jump_playful',
+            'yarn',
+            'jump_careful',
+            'jump_normal',
+            'jump_playful',
+            'yarn',
+            'wave',
+        ],
+    },
 ] as const satisfies readonly LevelDefinition[]
