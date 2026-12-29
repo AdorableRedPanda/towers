@@ -27,9 +27,11 @@
                 <output id="current" aria-label="Текущее слово"></output>
             </header>
             <div class="board">
-                <section><canvas id="scene"></canvas><canvas id="input"></canvas></section>
+                <section>
+                    <canvas id="scene"></canvas><canvas id="input"></canvas>
+                    <div id="pairs"></div>
+                </section>
             </div>
-            <div id="pairs"></div>
             <p id="hint"></p>
             <footer id="actions">
                 <button type="button" id="undo">↶ Отменить</button><button type="button" id="suggest">Подсказка</button

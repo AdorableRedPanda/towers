@@ -3,6 +3,15 @@ import type { Move } from './braid'
 import { colors, heights, layout } from './config'
 import { type Choice, goalFor, type Row, towerCounts, towers } from './game'
 import { element, required } from './required'
+import { createTurntables } from './turntables'
+
+function badgePoint(x: number) {
+    return point(x, -1.06, 1.38)
+}
+
+function labelOpacity(z: number) {
+    return 1 - T.MathUtils.smoothstep(Math.abs(z), 0.2, 0.49)
+}
 
 interface TowerLabel {
     x: number
@@ -14,8 +23,6 @@ interface TowerLabel {
 export type BoardView = Readonly<{
     active: number
     selected?: Choice
-    offsets: readonly number[]
-    choices: readonly Choice[]
 }>
 
 export type Motion = Readonly<{ from: Row; move: Move; t: number }>
@@ -25,8 +32,8 @@ const renderer = new T.WebGLRenderer({ canvas: element<HTMLCanvasElement>('#scen
 renderer.setClearColor(0xe5e8ec)
 const scene = new T.Scene()
 const camera = new T.OrthographicCamera(-5, 5, 3, -3, 0.1, 60)
-camera.position.set(4, 10, 20)
-camera.lookAt(0, 2, 0)
+camera.position.set(4, layout.cameraTargetY + 10, 20)
+camera.lookAt(0, layout.cameraTargetY, 0)
 camera.updateMatrixWorld()
 const sun = new T.DirectionalLight(0xffffff, 2.2)
 sun.position.set(-4, 9, 4)
@@ -50,8 +57,7 @@ export const roofAnchors = blocks.map(({ x }) => {
     scene.add(anchor)
     return anchor
 })
-const base = box(0xadb6c1)
-base.position.y = -0.29
+const turntables = createTurntables(scene)
 const canvas = element<HTMLCanvasElement>('#input')
 const ctx = required(canvas.getContext('2d'), 'Canvas 2D')
 let scale = 1
@@ -61,19 +67,23 @@ function point(x: number, y: number, z = 0.56) {
     return [((1 + v.x) * width) / 2, ((1 - v.y) * canvasHeight) / 2] as const
 }
 
-// Project once with the resting camera so the finale zoom never affects controls.
-const projectedSpacing = point(towerSpacing, 0)[0] - point(0, 0)[0]
 let goal: Row = []
-let pairWidth = 0
-export const controlsWidth = () => pairWidth * scale
+
+// Anchor controls to the front rim using the camera at rest, before the finale zoom.
+export function gearPosition(index: number) {
+    camera.updateMatrixWorld()
+    const center = (blocks[index + 1].x + blocks[index + 2].x) / 2
+    const [x, y] = point(center, -0.27, 1.15)
+    const spacing = point(center + towerSpacing, -0.27, 1.15)[0] - x
+    return { left: x / width, top: y / canvasHeight, width: spacing / width }
+}
 
 export function configureBoard(towerCount: number) {
     goal = goalFor(towerCount)
-    const zoom = Math.min(1, 7 / (towerCount + 2))
+    const zoom = Math.min(0.9, 6.6 / (towerCount + 2))
     camera.zoom = zoom
     camera.updateProjectionMatrix()
-    pairWidth = (towerCount - 1) * projectedSpacing * zoom
-    base.scale.set((towerCount + 2) * towerSpacing + 0.32, 0.14, 1.62)
+    turntables.configure(towerCount)
     blocks.forEach((block, i) => {
         block.x = (i - (towerCount + 1) / 2) * towerSpacing
         block.body.visible = i <= towerCount + 1
@@ -84,7 +94,7 @@ export function configureBoard(towerCount: number) {
     return { roofs: towers(goal).map((h) => h * unit), first: blocks[0].x, zoom }
 }
 
-export function observeBoard(resize: (width: number) => void) {
+export function observeBoard(resize: () => void) {
     new ResizeObserver(() => {
         const size = canvas.getBoundingClientRect().width
         if (!size) {
@@ -96,7 +106,7 @@ export function observeBoard(resize: (width: number) => void) {
         canvas.height = Math.round(canvasHeight * density)
         ctx.setTransform(density, 0, 0, density, 0, 0)
         renderer.setSize(canvas.width, canvas.height, false)
-        resize(controlsWidth())
+        resize()
     }).observe(canvas)
 }
 
@@ -109,11 +119,9 @@ export function paint() {
 }
 export { camera, scene }
 
-export function drawBoard(
-    row: Row,
-    motion: Motion | undefined,
-    { active: pair, selected, offsets, choices }: BoardView,
-) {
+export function drawBoard(row: Row, motion: Motion | undefined, { active: pair, selected }: BoardView) {
+    const angle = motion ? motion.move.direction * Math.PI * motion.t : 0
+    turntables.turn(motion?.move.index ?? pair, angle, motion?.move.direction ?? selected?.move.direction)
     const display = motion?.from ?? row
     const levels = towers(display)
     clearOverlay()
@@ -127,18 +135,21 @@ export function drawBoard(
         const tower = display[i - 1]
         let height = levels[i],
             z = 0
+        let rotation = 0
         if (motion) {
-            const { move, t } = motion
+            const { move } = motion
             const side = i - 1 - move.index
             if (side === 0 || side === 1) {
                 const sign = side === 0 ? 1 : -1
-                // Clear the adjacent block in depth before crossing its edge.
-                z = sign * move.direction * 1.05 * Math.sin(Math.PI * t)
-                const travel = T.MathUtils.smoothstep(t, 0.18, 0.82)
+                rotation = angle
+                const travel = (1 - Math.cos(angle)) / 2
+                z = sign * (towerSpacing / 2) * Math.sin(angle)
                 x += sign * towerSpacing * travel
                 height = T.MathUtils.lerp(height, row[i - 1 + sign].height, travel)
             }
         }
+        turntables.place(i, x, z)
+        body.rotation.y = rotation
         const top = height * unit
         const home = fixed ? i : goal.findIndex(({ id }) => id === tower.id) + 1
         roofAnchors[home].position.set(x, top, z)
@@ -162,18 +173,20 @@ export function drawBoard(
             slice.material.emissive.copy(body.material.emissive)
             slice.scale.set(0.8, pitch * 0.985, 0.8)
             slice.position.set(x, -0.22 + (j + 0.5) * pitch, z)
-            slice.rotation.y = (Math.sign(value) * (j + 0.5) * Math.PI) / 18
+            slice.rotation.y = rotation + (Math.sign(value) * (j + 0.5) * Math.PI) / 18
         })
         seams.forEach((line, j) => {
             line.visible = !count && j * unit < top - 0.01
+            line.rotation.y = rotation
             line.scale.set(1.144, 0.012, 1.104)
             line.position.set(x, j * unit, z)
         })
         const [px, py] = point(x, top, z - 0.55)
         if (tower) {
             const text = value > 0 ? `+${value}` : String(value)
-            const [bx, by] = point(x, -0.52, z + 0.64)
+            const [bx, by] = badgePoint(x)
             ctx.save()
+            ctx.globalAlpha = labelOpacity(z)
             ctx.font = `bold ${Math.min(30, 21 / scale)}px system-ui`
             const w = Math.max(44, ctx.measureText(text).width + 18)
             ctx.fillStyle = value === 0 ? '#ffffffbb' : '#243248'
@@ -192,12 +205,14 @@ export function drawBoard(
     paint()
     ctx.font = `bold ${Math.min(32, 20 / scale)}px system-ui`
     for (const label of labels.sort((a, b) => a.z - b.z)) {
+        ctx.globalAlpha = labelOpacity(label.z)
         ctx.lineWidth = 5
         ctx.strokeStyle = '#e5e8ec'
         ctx.strokeText(label.text, label.x, label.y)
         ctx.fillStyle = '#283546'
         ctx.fillText(label.text, label.x, label.y)
     }
+    ctx.globalAlpha = 1
     if (selected) {
         const {
             move: { index },
@@ -217,25 +232,4 @@ export function drawBoard(
             ctx.restore()
         }
     }
-    if (motion) {
-        return
-    }
-    offsets.forEach((offset, i) => {
-        if (!choices.some((c) => c.move.index === i)) {
-            return
-        }
-        const center = width / 2 + offset / scale
-        ctx.save()
-        ctx.strokeStyle = pair === i ? '#aa4711' : '#8997a8'
-        ctx.lineWidth = (pair === i ? 2.5 : 1.2) / scale
-        ctx.beginPath()
-        for (const side of [0, 1]) {
-            const [x, y] = point(blocks[i + 1 + side].x, -0.52, 0.64)
-            ctx.moveTo(x + (side ? -12 : 12), y + 21)
-            ctx.lineTo(center, canvasHeight - 5)
-        }
-        ctx.lineTo(center, canvasHeight)
-        ctx.stroke()
-        ctx.restore()
-    })
 }

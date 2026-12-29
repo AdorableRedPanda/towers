@@ -15,7 +15,8 @@ export const colors: Readonly<Record<string, number>> = {
 export const layout = {
     width: 1000,
     height: 600,
-    towerSpacing: 1.19,
+    cameraTargetY: 1.55,
+    towerSpacing: 1.28,
     heightUnit: 0.5,
     maxSlices: 36,
     slicesPerCrossing: 6,
@@ -24,7 +25,6 @@ export const layout = {
 export const gesturePx = {
     dragThreshold: 10,
     minTravel: 15,
-    maxTravel: 145,
     maxVerticalDrift: 45,
 } as const
 

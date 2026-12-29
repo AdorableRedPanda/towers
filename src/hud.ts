@@ -54,12 +54,12 @@ function hintText({ row, won, suggested }: Session, motion: boolean, selected?: 
     }
     if (suggested) {
         const i = suggested.move.index
-        return `Выберите оранжевую стрелку под парой ${row[i].id} · ${row[i + 1].id}.`
+        return `Нажмите оранжевую стрелку на шестерне между башнями ${row[i].id} · ${row[i + 1].id}.`
     }
     if (matchesGoal(row)) {
         return 'Башни на месте, но коса ещё запутана. Сведите слово к e.'
     }
-    return 'Выберите пару под башнями. ↷ проводит левую башню спереди, ↶ — правую.'
+    return 'Нажмите стрелку на шестерне или потяните её обод влево или вправо.'
 }
 
 export function updateActions({ won, moves }: Session, motion: boolean) {

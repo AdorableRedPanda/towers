@@ -49,7 +49,7 @@ function setupStudio() {
             paint()
             return
         }
-        drawBoard(goalFor(towerCount), undefined, { active: -1, offsets: [], choices: [] })
+        drawBoard(goalFor(towerCount), undefined, { active: -1 })
         clearOverlay()
     }
     function highlight(index: number) {

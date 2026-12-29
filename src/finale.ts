@@ -324,7 +324,7 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
         camera.zoom = zoom + follow * (2.28 - zoom + 0.6 * smooth(time, plan.duration - 1.2, plan.duration))
         camera.position.copy(home)
         camera.position.x += follow * (first + T.MathUtils.lerp(cue.step, cue.destination, progress) * pitch + 0.14)
-        camera.position.y += follow * (height + 0.4 - 2)
+        camera.position.y += follow * (height + 0.4 - layout.cameraTargetY)
         camera.updateProjectionMatrix()
     }
     // Retain the seated body motion and borrow only the eyelid track from idle.

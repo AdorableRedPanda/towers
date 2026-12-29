@@ -6,13 +6,12 @@ import { setupControls } from './controls'
 import { bindActions, showPosition, showReplay, updateActions, updateHint } from './hud'
 import { setupMenu } from './menu'
 import { celebrate, isPlaying, setupIdle, stopFinale } from './playback'
-import { controlsWidth, drawBoard, type Motion, observeBoard, paint } from './renderer'
+import { drawBoard, gearPosition, type Motion, observeBoard, paint } from './renderer'
 import { play, requestHint, restart, type Session, start, undo } from './session'
 
 let session: Session | undefined
 let motion: Motion | undefined
 let animation = 0
-let offsets: readonly number[] = []
 let focus: ReturnType<typeof controls.highlight> = { active: -1, selected: undefined }
 
 const moving = () => !!motion
@@ -34,7 +33,7 @@ function draw() {
     if (isPlaying()) {
         return paint()
     }
-    drawBoard(session.row, motion, { ...focus, offsets, choices: session.choices })
+    drawBoard(session.row, motion, focus)
 }
 
 function refreshFocus() {
@@ -71,7 +70,7 @@ function change(next: Session, move?: Move, scene?: Scene) {
     showPosition(next)
     controls.updatePosition(next)
     if (!move) {
-        offsets = controls.resize(controlsWidth())
+        controls.place(gearPosition)
     }
     refreshActions(next)
     if (!transition) {
@@ -132,8 +131,5 @@ setupMenu(
         motion = session = undefined
     },
 )
-observeBoard((width) => {
-    offsets = controls.resize(width)
-    draw()
-})
+observeBoard(draw)
 setupIdle(() => !!session, moving)

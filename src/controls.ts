@@ -1,5 +1,6 @@
 import { gesturePx } from './config'
 import type { Choice } from './game'
+import type { gearPosition } from './renderer'
 import { element } from './required'
 import type { Session } from './session'
 
@@ -8,7 +9,8 @@ interface PointerPress {
     dragged: boolean
     x: number
     y: number
-    choice: Choice
+    index: number
+    choice?: Choice
 }
 
 export function setupControls(
@@ -26,11 +28,10 @@ export function setupControls(
         const group = document.createElement('div')
         group.className = 'pair'
         group.setAttribute('role', 'group')
-        const label = document.createElement('strong')
-        group.append(label)
         const actions = ([-1, 1] as const).map((direction) => {
             const button = document.createElement('button')
-            button.textContent = direction === 1 ? '↷' : '↶'
+            button.type = 'button'
+            button.dataset.direction = String(direction)
             group.append(button)
             const choice = () =>
                 current()?.choices.find((c) => c.move.index === index && c.move.direction === direction)
@@ -46,37 +47,6 @@ export function setupControls(
                     focusChoice(undefined, index)
                 }
             }
-            button.onpointerdown = (e) => {
-                const action = choice()
-                if (!action || moving() || press || e.button !== 0) {
-                    return
-                }
-                button.setPointerCapture(e.pointerId)
-                press = { id: e.pointerId, x: e.clientX, y: e.clientY, dragged: false, choice: action }
-                focusChoice(action, index)
-            }
-            button.onpointermove = (e) => {
-                if (!press || press.id !== e.pointerId) {
-                    return
-                }
-                focusChoice(gesture(e), index)
-            }
-            button.onpointerup = (e) => {
-                if (!press || press.id !== e.pointerId) {
-                    return
-                }
-                const action = gesture(e)
-                if (!action || action !== selected) {
-                    cancel()
-                    return
-                }
-                commit(action)
-            }
-            button.onpointercancel = button.onlostpointercapture = (e) => {
-                if (press?.id === e.pointerId) {
-                    cancel()
-                }
-            }
             button.onclick = (e) => {
                 const action = choice()
                 if (e.detail === 0 && action && !moving() && !press) {
@@ -85,6 +55,36 @@ export function setupControls(
             }
             return { button, direction, choice }
         })
+        group.onpointerdown = (e) => {
+            if (moving() || press || e.button !== 0) {
+                return
+            }
+            const action = actions.find(({ button }) => button === e.target)?.choice()
+            group.setPointerCapture(e.pointerId)
+            press = { id: e.pointerId, index, x: e.clientX, y: e.clientY, dragged: false, choice: action }
+            focusChoice(action, index)
+        }
+        group.onpointermove = (e) => {
+            if (press?.id === e.pointerId) {
+                focusChoice(gesture(e), index)
+            }
+        }
+        group.onpointerup = (e) => {
+            if (press?.id !== e.pointerId) {
+                return
+            }
+            const action = gesture(e)
+            if (!action) {
+                cancel()
+                return
+            }
+            commit(action)
+        }
+        group.onpointercancel = group.onlostpointercapture = (e) => {
+            if (press?.id === e.pointerId) {
+                cancel()
+            }
+        }
         group.onpointerenter = () => {
             if (!press && !moving()) {
                 focusChoice(undefined, index)
@@ -101,7 +101,7 @@ export function setupControls(
             }
         })
         strip.append(group)
-        return { group, label, actions }
+        return { group, actions }
     }
 
     function gesture(e: PointerEvent) {
@@ -113,14 +113,14 @@ export function setupControls(
         if (Math.hypot(dx, dy) >= gesturePx.dragThreshold) {
             press.dragged = true
         }
-        if (
-            !press.dragged ||
-            (dx * press.choice.move.direction > gesturePx.minTravel &&
-                Math.abs(dy) < gesturePx.maxVerticalDrift &&
-                Math.abs(dx) < gesturePx.maxTravel)
-        ) {
+        if (!press.dragged) {
             return press.choice
         }
+        if (Math.abs(dy) > gesturePx.maxVerticalDrift || Math.abs(dx) < gesturePx.minTravel) {
+            return
+        }
+        const direction = Math.sign(dx)
+        return groups[press.index].actions.find((a) => a.direction === direction)?.choice()
     }
     function focusChoice(choice: Choice | undefined, index: number) {
         if (index !== hovered || choice !== selected) {
@@ -151,50 +151,47 @@ export function setupControls(
         if (groups.length !== row.length - 1) {
             strip.replaceChildren()
             groups = Array.from({ length: row.length - 1 }, (_, index) => createGroup(index))
-            strip.style.setProperty('--pairs', String(groups.length))
         }
-        groups.forEach(({ group, label, actions }, i) => {
+        groups.forEach(({ group, actions }, i) => {
             const a = row[i],
                 b = row[i + 1]
-            label.textContent = `${a.id} · ${b.id}`
             group.setAttribute('aria-label', `Пара ${a.id} и ${b.id}`)
-            group.classList.toggle('empty', !choices.some((c) => c.move.index === i))
+            group.hidden = !choices.some((c) => c.move.index === i)
             for (const { button, direction, choice } of actions) {
-                button.hidden = !choice()
+                button.disabled = !choice()
                 const front = direction === 1 ? a : b,
                     back = direction === 1 ? b : a
-                button.setAttribute('aria-label', `${front.id} перед ${back.id}`)
+                button.setAttribute(
+                    'aria-label',
+                    `${direction === 1 ? 'Вправо' : 'Влево'} · ${front.id} перед ${back.id}`,
+                )
             }
         })
     }
 
     function lock(locked: boolean) {
-        strip.style.pointerEvents = locked ? 'none' : 'auto'
-        for (const { actions } of groups) {
-            for (const { button } of actions) {
-                button.disabled = locked || !!button.hidden
-            }
-        }
+        strip.hidden = locked
     }
 
     function highlight(suggested?: Choice) {
         const active = hovered >= 0 ? hovered : (suggested?.move.index ?? -1)
-        groups.forEach(({ group, actions }, i) => {
-            group.classList.toggle('active', i === active)
+        groups.forEach(({ actions }) => {
             for (const { button, choice } of actions) {
                 const c = choice()
-                button.classList.toggle('marked', !!c && (c === selected || c === suggested))
+                button.classList.toggle('marked', !!c && c === (selected ?? suggested))
             }
         })
         return { active, selected }
     }
 
-    // Both the strip and the canvas are centered on the same axis.
-    function resize(width: number) {
-        strip.style.setProperty('--pairs-width', `${width}px`)
-        const spacing = strip.getBoundingClientRect().width / groups.length
-        return groups.map((_, i) => (i - (groups.length - 1) / 2) * spacing)
+    function place(project: typeof gearPosition) {
+        groups.forEach(({ group }, i) => {
+            const { left, top, width } = project(i)
+            group.style.left = `${left * 100}%`
+            group.style.top = `${top * 100}%`
+            group.style.width = `${width * 100}%`
+        })
     }
 
-    return { reset, updatePosition, lock, highlight, resize }
+    return { reset, updatePosition, lock, highlight, place }
 }
