@@ -53,7 +53,6 @@ export const actions = {
     pot: { kind: 'prop', label: 'Сбить цветок', duration: timing.reachEnd },
     sit: { kind: 'rest', label: 'Присесть', duration: 1.8 },
     sleep: { kind: 'rest', label: 'Уснуть', duration: timing.sleepDuration },
-    curl: { kind: 'rest', label: 'Покружиться и уснуть', duration: timing.sleepSpin + timing.sleepDuration },
 } as const
 export type Action = keyof typeof actions
 export type Script = readonly Action[]

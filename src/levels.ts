@@ -54,7 +54,7 @@ export const levels = [
             'jump_playful',
             'jump_normal',
             'yarn',
-            'curl',
+            'lick_paw',
         ],
     },
     {
@@ -64,6 +64,14 @@ export const levels = [
         showGoal: false,
         props: { end: 'pot' },
         finale: ['jump_playful', 'jump_normal', 'jump_normal', 'jump_playful', 'jump_normal', 'look', 'wave', 'sleep'],
+    },
+    {
+        name: 'Сокращение',
+        towerCount: 5,
+        word: '2 1 2 -1 -2  -3 -4 -3 4 3  1 2 1 -2 -1  2 3 2 -3 -2',
+        showGoal: false,
+        props: { A: 'yarn' },
+        finale: ['shake', 'pounce', 'jump_yarn', 'look_down', 'jump_normal', 'lick_paw'],
     },
     {
         name: 'На своих местах',
@@ -112,7 +120,7 @@ export const levels = [
         towerCount: 6,
         word: '1 2 -1 2 3 -2 3 4 -3 4 5 -4',
         showGoal: true,
-        props: { },
+        props: {},
         finale: ['knead', 'jump_normal', 'stretch', 'sleep'],
     },
 ] as const satisfies readonly LevelDefinition[]

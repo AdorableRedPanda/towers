@@ -35,7 +35,6 @@ export const timing = {
     maxFrameSeconds: 0.08,
     sleepFade: 1.35,
     sleepDuration: 4,
-    sleepSpin: 1.6,
     crossFade: 0.085,
     walk: 0.36,
     jump: 0.86,
