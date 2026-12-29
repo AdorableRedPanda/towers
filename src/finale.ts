@@ -269,16 +269,6 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
             case 'groom':
                 groom(t, u, dt)
                 return
-            case 'curl': {
-                const spin = timing.sleepSpin
-                if (t < spin) {
-                    cat.rotation.y += Math.PI * 2 * smooth(t, 0, spin)
-                    pose('walk', t % timing.walkClip, dt)
-                    return
-                }
-                settle(t - spin, dt)
-                return
-            }
             case 'sleep':
                 settle(t, dt)
                 return
