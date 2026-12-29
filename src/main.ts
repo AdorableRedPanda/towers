@@ -12,15 +12,15 @@ import { play, requestHint, restart, type Session, start, undo } from './session
 let session: Session | undefined
 let motion: Motion | undefined
 let animation = 0
-let focus: ReturnType<typeof controls.highlight> = { active: -1, selected: undefined }
+let focus: ReturnType<typeof controls.highlight> = { active: -1, selected: undefined, progress: 0 }
 
 const moving = () => !!motion
 const controls = setupControls(
     () => session,
     moving,
-    (choice) => {
+    (choice, progress) => {
         if (session && !motion) {
-            change(play(session, choice), choice.move)
+            change(play(session, choice), choice.move, undefined, progress)
         }
     },
     refreshFocus,
@@ -32,6 +32,10 @@ function draw() {
     }
     if (isPlaying()) {
         return paint()
+    }
+    if (focus.selected && focus.progress > 0) {
+        const { next, move } = focus.selected
+        return drawBoard(next, { from: session.row, move, t: focus.progress }, focus)
     }
     drawBoard(session.row, motion, focus)
 }
@@ -59,14 +63,14 @@ function repeat() {
     void celebrate(showReplay)
 }
 
-function change(next: Session, move?: Move, scene?: Scene) {
+function change(next: Session, move?: Move, scene?: Scene, progress = 0) {
     cancelAnimationFrame(animation)
     if (!move) {
         stopFinale(scene)
     }
     const transition = session && move ? { from: session.row, move } : undefined
     session = next
-    motion = transition && { ...transition, t: 0 }
+    motion = transition && { ...transition, t: progress }
     showPosition(next)
     controls.updatePosition(next)
     if (!move) {
@@ -79,7 +83,8 @@ function change(next: Session, move?: Move, scene?: Scene) {
 
     const started = performance.now()
     const frame = (now: number) => {
-        const t = MathUtils.smoothstep(now - started, 0, timing.moveMs)
+        const remaining = 1 - progress
+        const t = progress + remaining * MathUtils.smoothstep(now - started, 0, timing.moveMs * remaining)
         if (t < 1) {
             motion = { ...transition, t }
             draw()

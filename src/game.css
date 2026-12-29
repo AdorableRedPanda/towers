@@ -143,6 +143,12 @@ canvas {
     cursor: grab;
     container-type: inline-size;
 }
+.pair::before {
+    content: "";
+    position: absolute;
+    inset: -20cqw 0 -6cqw;
+    z-index: -1;
+}
 .pair button {
     display: grid;
     align-items: center;

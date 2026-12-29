@@ -10,18 +10,20 @@ interface PointerPress {
     x: number
     y: number
     index: number
+    width: number
     choice?: Choice
 }
 
 export function setupControls(
     current: () => Session | undefined,
     moving: () => boolean,
-    commit: (action: Choice) => void,
+    commit: (action: Choice, progress: number) => void,
     onFocus: () => void,
 ) {
     let selected: Choice | undefined
     let press: PointerPress | undefined
     let hovered = -1
+    let progress = 0
     const strip = element<HTMLElement>('#pairs')
     let groups: ReturnType<typeof createGroup>[] = []
     function createGroup(index: number) {
@@ -50,7 +52,7 @@ export function setupControls(
             button.onclick = (e) => {
                 const action = choice()
                 if (e.detail === 0 && action && !moving() && !press) {
-                    commit(action)
+                    commit(action, 0)
                 }
             }
             return { button, direction, choice }
@@ -61,24 +63,32 @@ export function setupControls(
             }
             const action = actions.find(({ button }) => button === e.target)?.choice()
             group.setPointerCapture(e.pointerId)
-            press = { id: e.pointerId, index, x: e.clientX, y: e.clientY, dragged: false, choice: action }
+            press = {
+                id: e.pointerId,
+                index,
+                x: e.clientX,
+                y: e.clientY,
+                dragged: false,
+                width: group.getBoundingClientRect().width,
+                choice: action,
+            }
             focusChoice(action, index)
         }
         group.onpointermove = (e) => {
             if (press?.id === e.pointerId) {
-                focusChoice(gesture(e), index)
+                previewDrag(e)
             }
         }
         group.onpointerup = (e) => {
             if (press?.id !== e.pointerId) {
                 return
             }
-            const action = gesture(e)
+            const action = previewDrag(e)
             if (!action) {
                 cancel()
                 return
             }
-            commit(action)
+            commit(action, progress)
         }
         group.onpointercancel = group.onlostpointercapture = (e) => {
             if (press?.id === e.pointerId) {
@@ -104,7 +114,7 @@ export function setupControls(
         return { group, actions }
     }
 
-    function gesture(e: PointerEvent) {
+    function previewDrag(e: PointerEvent) {
         if (!press) {
             return
         }
@@ -116,14 +126,18 @@ export function setupControls(
         if (!press.dragged) {
             return press.choice
         }
-        if (Math.abs(dy) > gesturePx.maxVerticalDrift || Math.abs(dx) < gesturePx.minTravel) {
-            return
-        }
-        const direction = Math.sign(dx)
-        return groups[press.index].actions.find((a) => a.direction === direction)?.choice()
+        const distance = Math.abs(dx)
+        const action =
+            distance >= Math.abs(dy)
+                ? groups[press.index].actions.find((a) => a.direction === Math.sign(dx))?.choice()
+                : undefined
+        const fraction = action ? Math.min(0.7, distance / (2 * press.width)) : 0
+        focusChoice(action, press.index, fraction)
+        return distance >= gesturePx.minTravel ? action : undefined
     }
-    function focusChoice(choice: Choice | undefined, index: number) {
-        if (index !== hovered || choice !== selected) {
+    function focusChoice(choice: Choice | undefined, index: number, fraction = 0) {
+        if (index !== hovered || choice !== selected || progress !== fraction) {
+            progress = fraction
             hovered = index
             selected = choice
             onFocus()
@@ -143,6 +157,7 @@ export function setupControls(
 
     function reset() {
         hovered = -1
+        progress = 0
         selected = press = undefined
     }
 
@@ -181,7 +196,7 @@ export function setupControls(
                 button.classList.toggle('marked', !!c && c === (selected ?? suggested))
             }
         })
-        return { active, selected }
+        return { active, selected, progress }
     }
 
     function place(project: typeof gearPosition) {

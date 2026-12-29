@@ -23,9 +23,8 @@ export const layout = {
 } as const
 
 export const gesturePx = {
-    dragThreshold: 10,
-    minTravel: 15,
-    maxVerticalDrift: 45,
+    dragThreshold: 5,
+    minTravel: 10,
 } as const
 
 // Clip timings use seconds. The move tween uses requestAnimationFrame timestamps.
