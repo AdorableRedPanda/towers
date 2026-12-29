@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { createGestures } from './animation/gestures'
 import type { Cue, Sequence } from './animation/sequence'
 import { layout, timing } from './config'
 import type { configureBoard } from './renderer'
@@ -54,6 +55,7 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
         restLids.copy(lids.position)
         looking = true
     }
+    const gestures = createGestures(cat, turnJoint, pose)
     const smooth = T.MathUtils.smoothstep
     const pitch = layout.towerSpacing
     let roofs: number[]
@@ -69,9 +71,16 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
         }
         const start = center(step)
         const top = roofs[step]
-        const lead = 0.31
-        const turn = smooth(t, 0, 0.24)
-        cat.rotation.y = 0.87 + 0.56 * turn
+        const up = action.direction < 0
+        const lead = action.target ? 0 : up ? 0.04 : 0.31
+        const turn = smooth(t, 0, up ? action.prepare : 0.24)
+        const facing = up ? -1.43 : 1.43
+        cat.rotation.y = T.MathUtils.lerp(0.87, facing, action.target && cue.primed ? 1 : turn)
+        if (up && t < action.prepare) {
+            pose('walk', turn * timing.walkClip, dt)
+            gestures.pitch(head, -0.35 * Math.sin(turn * Math.PI))
+            return
+        }
         if (t < action.prepare) {
             const u = t / action.prepare
             pose('idle', t, dt)
@@ -93,20 +102,38 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
             cat.position.x += lead * u
             return
         }
-        const clipTime = ((approach - action.approach) / action.flight) * timing.jumpClip
+        const clipTime = Math.min(1, (approach - action.approach) / action.flight) * timing.jumpClip
         const u = T.MathUtils.clamp((clipTime - timing.liftOff) / timing.flight, 0, 1)
-        cat.position.x = start + lead + (pitch - lead) * u
-        cat.position.y -= (top - roofs[step + 1]) * u * u
+        cat.position.x = start + lead + (action.direction * pitch - lead) * u
+        // Clear the lip of the higher roof before the front paws cross its edge.
+        cat.position.y += (roofs[cue.destination] - top) * (up ? u * (2 - u) : u * u)
         cat.position.y += action.lift * 4 * u * (1 - u)
         shadow.visible = u === 0 || u === 1
-        pose('jump', clipTime, dt)
+        if (t > action.duration) {
+            pose('idle', t - action.duration, dt)
+        }
+        if (t <= action.duration) {
+            pose('jump', clipTime, dt)
+        }
+        if (action.target) {
+            const contact = cue.strike - cue.start
+            const reach = smooth(t, contact - 0.21, contact) - smooth(t, contact + 0.03, contact + timing.attackLanding)
+            cat.position.x += 0.21 * reach
+            if (cue.primed) {
+                gestures.crouch(1 - smooth(clipTime, 0, timing.liftOff))
+            }
+            gestures.pitch(paw, -(action.target === 'pot' ? 1.85 : 1.21) * reach)
+            gestures.pitch(wrist, 0.41 * reach)
+            gestures.pitch(head, 0.21 * reach)
+        }
         if (id === 'jump_playful') {
             const arc = Math.sin(Math.PI * u)
             cat.position.z -= 0.18 * arc
             cat.rotation.y += 0.36 * Math.sin(Math.PI * 2 * u)
             turnJoint(tip, 0, 0, 1, arc * 0.85)
         }
-        cat.rotation.y -= 0.56 * smooth(clipTime, timing.liftOff + timing.flight, timing.jumpClip)
+        const landing = smooth(clipTime, timing.liftOff + timing.flight, timing.jumpClip)
+        cat.rotation.y += (0.87 - facing) * landing
     }
 
     function chaseTail(u: number, dt: number) {
@@ -270,6 +297,16 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
                 turnJoint(head, 0, 0, 1, -0.32 * reach)
                 return
             }
+            case 'stretch':
+            case 'scratch':
+            case 'shake':
+            case 'look_down':
+            case 'sniff':
+            case 'lick_paw':
+            case 'pounce':
+            case 'knead':
+                gestures.perform(cue, t, dt)
+                return
             case 'sit':
                 pose('sit', t % timing.sitLoop, dt)
                 return
@@ -289,16 +326,14 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
             gesture(cue, t, dt)
         }
         shadow.position.copy(cat.position)
-        shadow.position.y = roofs[cue.step] + 0.008
-        if (cue.action.kind === 'jump' && cat.position.x > center(cue.step) + pitch / 2) {
-            shadow.position.y = roofs[cue.step + 1] + 0.008
-        }
+        const landed = Math.abs(cat.position.x - center(cue.step)) > pitch / 2
+        shadow.position.y = roofs[landed ? cue.destination : cue.step] + 0.008
         const follow = plan.cues.length === 1 ? 1 : smooth(time, 0, Math.min(timing.cameraFollow, plan.duration * 0.5))
         const progress = cue.action.kind === 'jump' ? smooth(t, 0, cue.action.duration) : 0
-        const height = T.MathUtils.lerp(roofs[cue.step], roofs[cue.step + 1] ?? roofs[cue.step], progress)
+        const height = T.MathUtils.lerp(roofs[cue.step], roofs[cue.destination], progress)
         camera.zoom = zoom + follow * (2.28 - zoom + 0.6 * smooth(time, plan.duration - 1.2, plan.duration))
         camera.position.copy(home)
-        camera.position.x += follow * (first + (cue.step + progress) * pitch + 0.14)
+        camera.position.x += follow * (first + T.MathUtils.lerp(cue.step, cue.destination, progress) * pitch + 0.14)
         camera.position.y += follow * (height + 0.4 - 2)
         camera.updateProjectionMatrix()
     }
@@ -315,7 +350,7 @@ export async function loadFinale(scene: T.Scene, camera: T.OrthographicCamera) {
     const runDuration = required(actions.get('run'), 'run').getClip().duration
     const hips = required(cat.getObjectByName('Hips'), 'Hips')
     const neck = required(cat.getObjectByName('Neck'), 'Neck')
-    const joints = [hips, neck, head, tail, tip, paw, wrist, spine].map((bone) => ({
+    const joints = body.skeleton.bones.map((bone) => ({
         bone,
         base: bone.quaternion.clone(),
     }))

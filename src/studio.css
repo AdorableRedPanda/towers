@@ -91,6 +91,7 @@ main.studio {
     font-size: 14px;
 }
 #library {
+    flex-shrink: 0;
     display: grid;
     gap: 8px;
 }
@@ -134,7 +135,7 @@ main.studio {
     counter-reset: cue;
     flex: 1;
     overflow: auto;
-    min-height: 92px;
+    min-height: 132px;
     color: #536479;
 }
 #sequence li {
@@ -244,4 +245,7 @@ main.studio {
         grid-column: 2;
         grid-row: 2 / -1;
     }
+}
+#summary.error {
+    color: #a72c12;
 }

@@ -16,13 +16,19 @@ function button(text: string, click: () => void, title = text) {
 }
 
 // Standalone previews have no level to supply the scenery.
-function previewScene(towerCount: number, finale: Script, props: Props = {}) {
+function previewScene(towerCount: number, finale: Script, props: Props = {}, startStep = 0) {
     const preview = { ...props }
-    const { platforms, cues } = sequence(finale, towerCount)
-    for (const { id, step } of cues) {
-        if (id === 'pot' || id === 'yarn') {
-            preview[platforms[step]] ??= id
+    const { platforms, cues } = sequence(finale, towerCount, startStep)
+    const used = new Set<number>()
+    for (const { target, destination } of cues) {
+        if (!target) {
+            continue
         }
+        if (used.has(destination)) {
+            throw new RangeError(`На платформе ${platforms[destination]} предмет уже сбит.`)
+        }
+        used.add(destination)
+        preview[platforms[destination]] = target
     }
     return { towerCount, finale, props: preview }
 }
@@ -37,7 +43,7 @@ function setupStudio() {
     const draft: Action[] = [...levels[1].finale]
     let towerCount: number = levels[1].towerCount
     let props: Props = levels[1].props
-    const jumps: HTMLButtonElement[] = []
+    const jumps = new Map<HTMLButtonElement, number>()
     function draw() {
         if (isPlaying()) {
             paint()
@@ -56,13 +62,23 @@ function setupStudio() {
         }
     }
     function reset() {
-        stopFinale(preset.value ? { towerCount, finale: draft, props } : previewScene(towerCount, draft, props))
+        let issue = ''
+        try {
+            stopFinale(preset.value ? { towerCount, finale: draft, props } : previewScene(towerCount, draft, props))
+        } catch (error) {
+            if (!(error instanceof RangeError)) {
+                throw error
+            }
+            issue = error.message
+            stopFinale({ towerCount, finale: [], props })
+        }
         highlight(-1)
         status.textContent = ''
         play.textContent = '▶ Смотреть'
         pause.disabled = true
         pause.textContent = 'Пауза'
         draw()
+        return issue
     }
     function edit(index = -1) {
         preset.value = ''
@@ -78,14 +94,16 @@ function setupStudio() {
         edit(target)
     }
     function render() {
-        reset()
-        const { steps, duration } = sequence(draft, towerCount)
-        const maxJumps = towerCount + 1
-        element('#summary').textContent = `${steps}/${maxJumps} прыжков · ${duration.toFixed(1)} с`
-        for (const jump of jumps) {
-            jump.disabled = steps >= maxJumps
+        const issue = reset()
+        const plan = sequence(issue ? [] : draft, towerCount)
+        const summary = element('#summary')
+        summary.textContent = issue || `Прыжков: ${plan.jumps} · ${plan.duration.toFixed(1)} с`
+        summary.classList.toggle('error', !!issue)
+        for (const [button, direction] of jumps) {
+            const next = plan.steps + direction
+            button.disabled = !!issue || next < 0 || next >= plan.platforms.length
         }
-        play.disabled = copy.disabled = !draft.length
+        play.disabled = copy.disabled = !draft.length || !!issue
         list.replaceChildren()
         if (!draft.length) {
             list.textContent = 'Добавьте действия из списка выше.'
@@ -135,8 +153,8 @@ function setupStudio() {
                 },
                 `Добавить · ${action.label}`,
             )
-            if (kind === 'jump') {
-                jumps.push(add)
+            if (action.kind === 'jump') {
+                jumps.set(add, action.direction)
             }
             block.append(add)
         }
@@ -163,7 +181,8 @@ function setupStudio() {
     function watch(only?: number) {
         reset()
         if (only !== undefined) {
-            stopFinale(previewScene(towerCount, [draft[only]]))
+            const startStep = draft[only] === 'jump_up' ? 1 : 0
+            stopFinale(previewScene(towerCount, [draft[only]], {}, startStep), startStep)
         }
         pause.disabled = false
         play.textContent = '↻ Заново'

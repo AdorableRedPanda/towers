@@ -32,10 +32,10 @@ function getFinale() {
 let playing = false
 let finaleFrame = 0
 let generation = 0
-export function stopFinale(level?: Scene) {
+export function stopFinale(level?: Scene, startStep = 0) {
     if (level) {
         board = configureBoard(level.towerCount)
-        plan = sequence(level.finale, level.towerCount)
+        plan = sequence(level.finale, level.towerCount, startStep)
         props.place(level.props, plan)
     }
     paused = false

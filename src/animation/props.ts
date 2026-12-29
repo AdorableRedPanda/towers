@@ -52,6 +52,7 @@ export function createProps(anchors: readonly T.Group[]) {
         model: T.Group
         type: keyof typeof templates
         strike: number
+        airborne: boolean
     }
     const placed: PlacedProp[] = []
 
@@ -67,22 +68,28 @@ export function createProps(anchors: readonly T.Group[]) {
             }
             const model = templates[type].clone()
             anchors[step].add(model)
-            const cue = plan.cues.find((c) => c.step === step && c.id === type)
-            const contact = type === 'yarn' ? timing.yarnStrike : timing.strike
-            const strike = cue ? cue.start + contact : Infinity
-            placed.push({ model, type, strike })
+            const cue = plan.cues.find((c) => c.destination === step && c.target === type)
+            const strike = cue?.strike ?? Infinity
+            placed.push({ model, type, strike, airborne: cue?.action.kind === 'jump' })
         })
     }
 
     function frame(time: number) {
-        for (const { model, type, strike } of placed) {
+        for (const { model, type, strike, airborne } of placed) {
             const x = 0.415
             const hit = Math.max(0, time - strike)
             if (type === 'pot') {
                 const fall = Math.max(0, hit - timing.potSlide)
                 model.visible = fall < timing.potFall
-                model.position.set(x + hit * 1.6, 0.006 - 4.9 * fall * fall, 0.27 + hit * 0.28)
+                model.position.set(x + hit * 1.6, 0.006 - 4.9 * fall * fall, 0.27 + hit * (airborne ? 0.96 : 0.28))
                 model.rotation.z = -0.35 * T.MathUtils.smoothstep(hit, 0, timing.potSlide) - fall * 5
+                continue
+            }
+            if (airborne) {
+                // The landing launches the ball over the front edge.
+                model.visible = hit < timing.yarnFall
+                model.position.set(x + 1.4 * hit, 0.15 + 1.55 * hit - 4.9 * hit * hit, 0.27 + 1.38 * hit)
+                model.rotation.z = -12 * hit
                 continue
             }
             // Roll to the front edge before gravity takes over.
