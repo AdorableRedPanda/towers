@@ -17,12 +17,17 @@ interface TowerLabel {
     x: number
     y: number
     text: string
+    background?: string
     z: number
 }
 
 export type BoardView = Readonly<{
     active: number
+    direction?: Move['direction']
     selected?: Choice
+    picked?: number
+    neighbors?: readonly number[]
+    hint?: number
 }>
 
 export type Motion = Readonly<{ from: Row; move: Move; t: number }>
@@ -69,13 +74,21 @@ function point(x: number, y: number, z = 0.56) {
 
 let goal: Row = []
 
-// Anchor controls to the front rim using the camera at rest, before the finale zoom.
-export function gearPosition(index: number) {
+const lift = 0.24
+
+export function towerPosition(index: number, height: number) {
     camera.updateMatrixWorld()
-    const center = (blocks[index + 1].x + blocks[index + 2].x) / 2
-    const [x, y] = point(center, -0.27, 1.15)
-    const spacing = point(center + towerSpacing, -0.27, 1.15)[0] - x
-    return { left: x / width, top: y / canvasHeight, width: spacing / width }
+    const x = blocks[index + 1].x
+    const [center, top] = point(x, height * unit + lift, 0)
+    const spacing = point(x + towerSpacing, 0, 0)[0] - center
+    const bottom = badgePoint(x)[1] + 22
+    const start = Math.max(0, top - 67)
+    return {
+        left: (center - spacing / 2) / width,
+        top: start / canvasHeight,
+        width: spacing / width,
+        height: (bottom - start) / canvasHeight,
+    }
 }
 
 export function configureBoard(towerCount: number) {
@@ -119,9 +132,13 @@ export function paint() {
 }
 export { camera, scene }
 
-export function drawBoard(row: Row, motion: Motion | undefined, { active: pair, selected }: BoardView) {
+export function drawBoard(
+    row: Row,
+    motion: Motion | undefined,
+    { active: pair, direction, selected, picked = -1, neighbors, hint = -1 }: BoardView,
+) {
     const angle = motion ? motion.move.direction * Math.PI * motion.t : 0
-    turntables.turn(motion?.move.index ?? pair, angle, motion?.move.direction ?? selected?.move.direction)
+    turntables.turn(motion?.move.index ?? pair, angle, motion?.move.direction ?? direction)
     const display = motion?.from ?? row
     const levels = towers(display)
     clearOverlay()
@@ -152,17 +169,20 @@ export function drawBoard(row: Row, motion: Motion | undefined, { active: pair, 
         body.rotation.y = rotation
         const top = height * unit
         const home = fixed ? i : goal.findIndex(({ id }) => id === tower.id) + 1
-        roofAnchors[home].position.set(x, top, z)
+        const chosen = !!tower && i - 1 === picked
+        const neighbor = neighbors?.includes(i - 1)
+        const offset = chosen ? lift : 0
+        roofAnchors[home].position.set(x, top + offset, z)
         const active = pair >= 0 && (i === pair + 1 || i === pair + 2)
         body.material.color.set(fixed ? 0x657183 : colors[tower.id])
-        body.material.emissive.set(active ? 0x454545 : 0)
+        body.material.emissive.set(chosen ? 0x664013 : active || neighbor ? 0x484848 : 0)
         const value = tower?.crossings ?? 0
         // One signed crossing adds a 60-degree twist in six steps.
         // Limit the mesh density on long words. The badge retains the exact total.
         const count = Math.min(slices.length, layout.slicesPerCrossing * Math.abs(value))
         const cap = count ? 0.09 : top + 0.22
         body.scale.set(1.14, cap, 1.1)
-        body.position.set(x, top - cap / 2, z)
+        body.position.set(x, top + offset - cap / 2, z)
         const pitch = (top + 0.22 - cap) / Math.max(1, count)
         slices.forEach((slice, j) => {
             slice.visible = j < count
@@ -172,16 +192,16 @@ export function drawBoard(row: Row, motion: Motion | undefined, { active: pair, 
             slice.material.color.copy(body.material.color)
             slice.material.emissive.copy(body.material.emissive)
             slice.scale.set(0.8, pitch * 0.985, 0.8)
-            slice.position.set(x, -0.22 + (j + 0.5) * pitch, z)
+            slice.position.set(x, offset - 0.22 + (j + 0.5) * pitch, z)
             slice.rotation.y = rotation + (Math.sign(value) * (j + 0.5) * Math.PI) / 18
         })
         seams.forEach((line, j) => {
             line.visible = !count && j * unit < top - 0.01
             line.rotation.y = rotation
             line.scale.set(1.144, 0.012, 1.104)
-            line.position.set(x, j * unit, z)
+            line.position.set(x, offset + j * unit, z)
         })
-        const [px, py] = point(x, top, z - 0.55)
+        const [px, py] = point(x, top + offset, z - 0.55)
         if (tower) {
             const text = value > 0 ? `+${value}` : String(value)
             const [bx, by] = badgePoint(x)
@@ -198,18 +218,29 @@ export function drawBoard(row: Row, motion: Motion | undefined, { active: pair, 
             ctx.fillText(text, bx, by, 88)
             ctx.restore()
         }
-        if (!fixed) {
-            labels.push({ x: px, y: py - 14, text: (tower ? `${tower.id} ` : '') + Math.round(height), z })
+        if (tower) {
+            const background = chosen || i - 1 === hint ? '#ffcc75' : neighbor ? '#334d69' : undefined
+            labels.push({ x: px, y: py - 23, text: `${tower.id} ${Math.round(height)}`, z, background })
         }
     })
     paint()
+    ctx.textBaseline = 'middle'
     ctx.font = `bold ${Math.min(32, 20 / scale)}px system-ui`
     for (const label of labels.sort((a, b) => a.z - b.z)) {
         ctx.globalAlpha = labelOpacity(label.z)
-        ctx.lineWidth = 5
-        ctx.strokeStyle = '#e5e8ec'
-        ctx.strokeText(label.text, label.x, label.y)
-        ctx.fillStyle = '#283546'
+        if (label.background) {
+            const w = ctx.measureText(label.text).width + 16
+            ctx.fillStyle = label.background
+            ctx.beginPath()
+            ctx.roundRect(label.x - w / 2, label.y - 20, w, 40, 12)
+            ctx.fill()
+        }
+        if (!label.background) {
+            ctx.lineWidth = 5
+            ctx.strokeStyle = '#e5e8ec'
+            ctx.strokeText(label.text, label.x, label.y)
+        }
+        ctx.fillStyle = label.background === '#334d69' ? 'white' : '#283546'
         ctx.fillText(label.text, label.x, label.y)
     }
     ctx.globalAlpha = 1

@@ -186,6 +186,10 @@
     #levels small {
         order: -1;
     }
+    #title {
+        white-space: normal;
+        text-align: left;
+    }
     .skyline {
         margin-left: auto;
         order: 1;
@@ -200,6 +204,9 @@
     }
     #menu h1 {
         font-size: 38px;
+    }
+    .play-title {
+        gap: 8px;
     }
     .tools {
         gap: 8px;

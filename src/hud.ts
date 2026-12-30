@@ -1,5 +1,6 @@
 import { representative } from './braid'
-import { type Choice, matchesGoal } from './game'
+import { frontIndex } from './controls'
+import { matchesGoal } from './game'
 import { formatWord } from './notation'
 import { element } from './required'
 import type { Session } from './session'
@@ -18,34 +19,11 @@ export function showPosition({ braid, moves }: Session) {
     count.textContent = `Ходов: ${moves.length}`
 }
 
-export function updateHint(state: Session, motion: boolean, selected?: Choice) {
-    hint.textContent = hintText(state, motion, selected)
+export function updateHint(state: Session, motion: boolean, picked = -1) {
+    hint.textContent = hintText(state, motion, picked)
 }
 
-function hintText({ row, won, suggested }: Session, motion: boolean, selected?: Choice) {
-    if (selected) {
-        const {
-            move: { index, direction },
-            next,
-        } = selected
-        const front = row[index + (direction === 1 ? 0 : 1)]
-        const back = row[index + (direction === 1 ? 1 : 0)]
-        const target = next[index + (direction === 1 ? 1 : 0)]
-        return (
-            front.id +
-            ' проходит спереди (' +
-            front.height +
-            ' → ' +
-            target.height +
-            '), ' +
-            back.id +
-            ' сзади (' +
-            back.height +
-            '). Пересечения у обеих: ' +
-            (direction === 1 ? '+1' : '−1') +
-            '.'
-        )
-    }
+function hintText({ row, won, suggested, moves }: Session, motion: boolean, picked: number) {
     if (motion) {
         return 'Переплетение…'
     }
@@ -53,13 +31,22 @@ function hintText({ row, won, suggested }: Session, motion: boolean, selected?: 
         return 'Готово! Все башни распутаны и стоят по порядку.'
     }
     if (suggested) {
-        const i = suggested.move.index
-        return `Нажмите оранжевую стрелку на шестерне между башнями ${row[i].id} · ${row[i + 1].id}.`
+        const first = frontIndex(suggested.move)
+        const second = first + suggested.move.direction
+        if (picked < 0) {
+            return `Сначала нажмите на башню ${row[first].id}, затем на ${row[second].id}.`
+        }
+        if (picked === first) {
+            return `Теперь нажмите на башню ${row[second].id}.`
+        }
+    }
+    if (picked >= 0) {
+        return `Башня ${row[picked].id} пройдёт спереди. Выберите подсвеченную соседнюю башню.`
     }
     if (matchesGoal(row)) {
         return 'Башни на месте, но коса ещё запутана. Сведите слово к e.'
     }
-    return 'Нажмите стрелку на шестерне или потяните её обод влево или вправо.'
+    return moves.length ? '' : 'Нажмите на две соседние башни. Первая пройдёт спереди.'
 }
 
 export function updateActions({ won, moves }: Session, motion: boolean) {

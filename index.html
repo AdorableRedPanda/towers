@@ -18,24 +18,29 @@
                 <div class="play-title">
                     <button type="button" id="back">‹ Меню</button>
                     <h1 id="title">Свой уровень</h1>
+                    <span id="count"></span>
                 </div>
                 <div id="goal" hidden></div>
                 <div class="tools">
-                    <span id="count"></span
-                    ><label><input type="checkbox" id="debug" aria-controls="current">Отладка</label>
+                    <label><input type="checkbox" id="debug" aria-controls="current">Отладка</label>
                 </div>
                 <output id="current" aria-label="Текущее слово"></output>
             </header>
             <div class="board">
                 <section>
                     <canvas id="scene"></canvas><canvas id="input"></canvas>
-                    <div id="pairs"></div>
+                    <div id="towers"></div>
                 </section>
             </div>
-            <p id="hint"></p>
+            <p id="hint" aria-live="polite"></p>
             <footer id="actions">
-                <button type="button" id="undo">↶ Отменить</button><button type="button" id="suggest">Подсказка</button
-                ><button type="button" id="reset">Сбросить</button>
+                <button type="button" id="undo" aria-label="Отменить ход" title="Отменить ход">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 10l6 6M3 10h11a6 6 0 0 1 6 6v3" /></svg>
+                </button>
+                <button type="button" id="suggest">Подсказка</button>
+                <button type="button" id="reset" aria-label="Начать заново" title="Начать заново">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4 10a8.3 8.3 0 1 1 .4 5" /></svg>
+                </button>
             </footer>
             <footer id="finish" hidden>
                 <button type="button" id="again">Ещё раз</button

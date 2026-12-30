@@ -22,11 +22,6 @@ export const layout = {
     slicesPerCrossing: 6,
 } as const
 
-export const gesturePx = {
-    dragThreshold: 5,
-    minTravel: 10,
-} as const
-
 // Clip timings use seconds. The move tween uses requestAnimationFrame timestamps.
 export const timing = {
     moveMs: 850,

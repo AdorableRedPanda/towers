@@ -30,7 +30,7 @@ footer {
 main > header {
     position: relative;
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: minmax(max-content, 1fr) auto 1fr;
     border-bottom: 1px solid #cbd2da;
     padding-bottom: 10px;
 }
@@ -70,6 +70,8 @@ h1 {
     accent-color: #253345;
 }
 #count {
+    color: #526378;
+    font-size: 14px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
@@ -125,82 +127,17 @@ canvas {
     touch-action: none;
     user-select: none;
 }
-#pairs {
+#towers button {
     position: absolute;
-    inset: 0;
-    pointer-events: none;
-}
-.pair {
-    position: absolute;
-    transform: translate(-50%, -50%);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 46px;
-    pointer-events: auto;
-    touch-action: none;
-    user-select: none;
-    cursor: grab;
-    container-type: inline-size;
-}
-.pair::before {
-    content: "";
-    position: absolute;
-    inset: -20cqw 0 -6cqw;
-    z-index: -1;
-}
-.pair button {
-    display: grid;
-    align-items: center;
-    justify-items: start;
-    width: 50%;
-    height: 100%;
     padding: 0;
     background: transparent;
-    color: #f9fcff;
-    touch-action: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
 }
-.pair button:first-child {
-    justify-items: end;
-}
-.pair button::after {
-    content: "";
-    width: min(34cqw, 36px);
-    height: clamp(15px, 23cqw, 26px);
-    background: #293d56;
-    border: 1px solid #b7c7d9;
-    border-radius: 0 45px 45px 0;
-    box-shadow: 0 2px 2px #12223d44;
-    grid-area: 1 / 1;
-}
-.pair button:first-child::after {
-    border-radius: 45px 0 0 45px;
-}
-.pair button::before {
-    content: "";
-    grid-area: 1 / 1;
-    z-index: 1;
-    width: clamp(4px, 7cqw, 8px);
-    aspect-ratio: 1;
-    margin-inline: min(13cqw, 14px);
-    border: solid currentColor;
-    border-width: 2px 2px 0 0;
-    transform: rotate(45deg);
-}
-.pair button:first-child::before {
-    transform: rotate(-135deg);
-}
-.pair button:disabled {
-    opacity: 0;
-    pointer-events: none;
-}
-.pair button.marked::after,
-.pair button:focus-visible::after {
-    background: #aa4711;
-    border-color: #ffdf84;
-}
-.pair:active {
-    cursor: grabbing;
+#towers :focus-visible {
+    outline: 3px solid #335987;
+    outline-offset: -2px;
 }
 #hint {
     font-size: 15px;
@@ -213,9 +150,58 @@ main > footer {
     justify-content: center;
 }
 
+#actions button {
+    min-height: 44px;
+}
+#undo,
+#reset {
+    width: 44px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+}
+#actions svg {
+    width: 21px;
+    height: 21px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+@media (prefers-reduced-motion: no-preference) {
+    main > footer button {
+        transition:
+            background-color 140ms,
+            color 140ms,
+            box-shadow 140ms,
+            transform 140ms;
+    }
+}
+@media (hover: hover) {
+    main > footer button:enabled:hover {
+        background-color: #fff;
+        color: #234f86;
+        box-shadow:
+            0 0 0 1px #94abc5,
+            0 4px 10px #20395324;
+    }
+    #next:hover {
+        background-color: #385b81;
+        color: white;
+    }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    main > footer button:enabled:hover:not(:active) {
+        transform: translateY(-2px);
+    }
+}
+:is(#actions, #finish) button:enabled:active {
+    box-shadow: inset 0 2px 4px #20395333;
+}
 @media (max-width: 760px) {
     main > header {
-        grid-template-columns: 1fr auto;
+        grid-template-columns: minmax(0, 1fr) auto;
     }
     #goal {
         flex-wrap: wrap;
